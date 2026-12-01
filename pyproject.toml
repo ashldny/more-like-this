@@ -1,0 +1,22 @@
+[project]
+name = "more-like-this"
+version = "0.1.0"
+description = "Type a song, get songs that sound like it."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "requests>=2.34.2",
+    "torch>=2.11.0",
+    "tqdm>=4.70.1",
+]
+
+# PyTorch's GPU (CUDA) builds live on PyTorch's own package index, not PyPI.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
