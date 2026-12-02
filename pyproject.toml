@@ -37,4 +37,5 @@ dev = [
     "ipykernel>=7.4.0",
     "jupyterlab>=4.6.6",
     "nbconvert>=7.17.2",
+    "pytest>=9.2.0",
 ]
