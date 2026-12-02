@@ -64,3 +64,24 @@ def test_score_on_perfectly_separated_genres():
     result = score(prepare(X), songs, k=5)
     assert result["genre precision@5"] == 1
     assert result["genre precision@5, other artists only"] == 1
+
+
+def test_query_robustness_clean_queries_are_perfect_and_noise_is_not():
+    from more_like_this.evaluate import query_robustness
+    from more_like_this.index import SongIndex
+
+    rng = np.random.default_rng(7)
+    E = rng.normal(size=(200, 16)).astype(np.float32)
+    ids = np.arange(1000, 1200)
+    songs = pd.DataFrame({"artist": [f"a{i % 50}" for i in range(200)], "genre": [f"g{i % 4}" for i in range(200)]}, index=ids)
+    index = SongIndex(ids, E)
+
+    clean = query_robustness(index, songs, ids[:20], E[:20], depth=50)
+    assert (clean["rank"] == 0).all() and (clean["overlap"] == 1).all()
+
+    slightly = query_robustness(index, songs, ids[:20], E[:20] + 0.05 * rng.normal(size=(20, 16)), depth=50)
+    assert (slightly["rank"] == 0).all() and slightly["overlap"].mean() > 0.7
+
+    noise = query_robustness(index, songs, ids[:20], rng.normal(size=(20, 16)), depth=50)
+    assert noise["rank"].mean() > 10 and noise["overlap"].mean() < 0.3
+    assert noise["genre precision"].between(0, 1).all()

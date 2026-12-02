@@ -1,0 +1,376 @@
+:root {
+  --paper: #ece9f1;
+  --ink: #24162f;
+  --ink-soft: #5d5068;
+  --rule: #d3ccdc;
+  --accent: #b5367a;
+  --accent-deep: #8f2560;
+  --night: #000004; /* the darkest magma colour, so the strip and its drawing match */
+
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --text: "Schibsted Grotesk", system-ui, sans-serif;
+
+  --step--1: 0.875rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.375rem;
+  --step-2: 2.25rem;
+  --step-3: clamp(4rem, 15vw, 9.5rem);
+
+  --column: 46rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--step-0) / 1.5 var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main,
+footer {
+  width: min(var(--column), 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+main {
+  flex: 1;
+  padding-block: clamp(2rem, 7vw, 5rem) 3rem;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Intro ------------------------------------------------------------------ */
+
+h1 {
+  margin: 0;
+  font: 800 var(--step-3) / 0.82 var(--display);
+  letter-spacing: -0.01em;
+  /* The title is set so tall and tight it reads like a gig poster. */
+  max-width: 6.5ch;
+}
+
+.lede {
+  margin: 1.5rem 0 0;
+  max-width: 34rem;
+  font-size: var(--step-1);
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+/* Query: record button + spectrogram ------------------------------------ */
+
+.query {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.record {
+  flex: none;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.35rem;
+  font: 600 var(--step-0) / 1 var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.record:hover {
+  background: var(--accent-deep);
+}
+
+.record .dot {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* While listening the dot becomes a square: the universal "stop" sign. */
+.record[aria-pressed="true"] .dot {
+  border-radius: 2px;
+}
+
+.record:disabled {
+  background: var(--ink-soft);
+  cursor: progress;
+}
+
+.action-text {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.hint {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--ink-soft);
+}
+
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 var(--step-0) / 1.5 var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  color: var(--accent-deep);
+}
+
+.text-button:disabled {
+  color: var(--ink-soft);
+  text-decoration-color: var(--rule);
+  cursor: default;
+}
+
+.scope {
+  margin: 1.75rem 0 0;
+}
+
+#spectrogram {
+  display: block;
+  width: 100%;
+  height: 11rem;
+  background: var(--night);
+  border-radius: 4px;
+}
+
+.scope figcaption {
+  margin-top: 0.6rem;
+  min-height: 1.5em;
+  color: var(--ink-soft);
+}
+
+.scope figcaption.error {
+  color: var(--accent-deep);
+  font-weight: 500;
+}
+
+/* Results ---------------------------------------------------------------- */
+
+.results {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+}
+
+.results h2 {
+  margin: 0 0 1.25rem;
+  font: 700 var(--step-2) / 1 var(--display);
+}
+
+.results h2:focus {
+  outline: none;
+}
+
+.back {
+  margin-bottom: 0.75rem;
+}
+
+.tracks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: rank;
+  border-top: 1px solid var(--rule);
+}
+
+.track {
+  counter-increment: rank;
+  display: grid;
+  grid-template-columns: 1.75rem 2.75rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    "rank play name  more"
+    "rank play about more";
+  column-gap: 0.9rem;
+  align-items: center;
+  padding: 0.85rem 0.5rem 0.85rem 0;
+  border-bottom: 1px solid var(--rule);
+  border-left: 3px solid transparent;
+}
+
+.track::before {
+  content: counter(rank);
+  grid-area: rank;
+  justify-self: end;
+  font: 700 var(--step-1) / 1 var(--display);
+  color: var(--ink-soft);
+}
+
+.track.playing {
+  border-left-color: var(--accent);
+}
+
+.track.playing::before {
+  color: var(--accent);
+}
+
+.play {
+  grid-area: play;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.play:hover,
+.track.playing .play {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.play svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+}
+
+.name {
+  grid-area: name;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.name .artist {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.about {
+  grid-area: about;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.genre {
+  color: var(--ink);
+}
+
+/* How close the song is, as a short bar: the longer, the closer. */
+.match {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.35rem;
+  background: var(--rule);
+  border-radius: 1px;
+  position: relative;
+}
+
+.match i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--m) * 100%);
+  background: var(--accent);
+  border-radius: 1px;
+}
+
+.more {
+  grid-area: more;
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+
+/* Footer ----------------------------------------------------------------- */
+
+footer {
+  padding-block: 1.5rem 2.5rem;
+  border-top: 1px solid var(--rule);
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+footer p {
+  margin: 0;
+  max-width: 36rem;
+}
+
+/* Small screens ---------------------------------------------------------- */
+
+@media (max-width: 34rem) {
+  .actions {
+    align-items: flex-start;
+  }
+
+  .record {
+    width: 5.25rem;
+    height: 5.25rem;
+  }
+
+  .track {
+    grid-template-columns: 1.25rem 2.75rem minmax(0, 1fr);
+    grid-template-areas:
+      "rank play name"
+      "rank play about"
+      ".    .    more";
+    row-gap: 0.15rem;
+  }
+
+  .more {
+    justify-self: start;
+    margin-top: 0.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

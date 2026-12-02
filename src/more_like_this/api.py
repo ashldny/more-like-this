@@ -1,7 +1,8 @@
 """Web API: upload a song (or a microphone recording of one), get similar songs back.
 
 Run with:  uv run uvicorn more_like_this.api:app --reload
-Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
+Then open http://127.0.0.1:8000 for the web page, or http://127.0.0.1:8000/docs to try
+every endpoint directly.
 
 Environment variables (optional):
   MLT_SUBSET  small | medium   which catalog to load (default: the largest with an index)
@@ -10,13 +11,16 @@ Environment variables (optional):
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .service import PER_ARTIST, QueryError, SearchService
 
 MAX_UPLOAD_MB = 30
+WEB_DIR = Path(__file__).parent / "web"  # the web page: index.html, style.css, app.js
 
 
 class Track(BaseModel):
@@ -114,6 +118,8 @@ def create_app(service: SearchService | None = None) -> FastAPI:
         return Response(svc.audio(track_id), media_type="audio/mpeg",
                         headers={"Cache-Control": "public, max-age=86400"})
 
+    # The web page, served last so it never hides an API route.
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
     return app
 
 

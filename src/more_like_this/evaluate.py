@@ -98,3 +98,28 @@ def linear_probe(E: np.ndarray, songs: pd.DataFrame, Cs=(0.01, 0.1, 1.0, 10.0)) 
         "test predicted": clf.predict(X[parts["test"]]),
         "classifier": clf,
     }
+
+
+def query_robustness(index, songs: pd.DataFrame, track_ids, Q: np.ndarray, k: int = 10, depth: int = 200) -> pd.DataFrame:
+    """How search results change when the query audio is degraded (e.g. recorded through a microphone).
+
+    index: a SongIndex of the clean catalog. Q[i]: raw embedding of a degraded version of
+    catalog song track_ids[i]. One row per query:
+    - rank: where the original song appears in the results (0 = first, `depth` = not found)
+    - overlap: how many of the clean song's top-k recommendations the degraded query also gets (0-1)
+    - genre precision: genre precision@k over results by other artists, as in `score`
+    """
+    _, found = index.search(Q, depth)
+    rows = []
+    for tid, f in zip(track_ids, found):
+        f = f[f >= 0]
+        hits = np.flatnonzero(f == tid)
+        others = f[f != tid][:k]
+        clean = index.similar_to(tid, k)[1]
+        other_artists = f[songs.artist.reindex(f).to_numpy() != songs.artist[tid]][:k]
+        rows.append({
+            "rank": int(hits[0]) if len(hits) else depth,
+            "overlap": len(set(others) & set(clean)) / k,
+            "genre precision": float(np.mean(songs.genre.reindex(other_artists).to_numpy() == songs.genre[tid])),
+        })
+    return pd.DataFrame(rows, index=pd.Index(track_ids, name="track_id"))

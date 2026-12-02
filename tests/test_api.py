@@ -175,3 +175,11 @@ def test_similar_can_leave_out_the_songs_own_artist(setup):
     for per_artist in (0, 1):
         results = client.get("/tracks/104/similar", params={"k": 10, "other_artists": True, "per_artist": per_artist}).json()
         assert own not in artists(results)
+
+
+def test_web_page_is_served_without_hiding_the_api(setup):
+    client, _ = setup
+    page = client.get("/")
+    assert page.status_code == 200 and "More Like This" in page.text and "/app.js" in page.text
+    assert client.get("/app.js").status_code == 200 and client.get("/style.css").status_code == 200
+    assert client.get("/health").json()["model"] == "fake"  # API routes still win

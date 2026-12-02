@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>More Like This</title>
+  <meta name="description" content="Play a song and find songs from the Free Music Archive that sound like it.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>More Like This</h1>
+      <p class="lede">Play a song near your computer and let this page listen, or upload a file.
+        It finds songs from the Free Music Archive that sound like it.</p>
+    </header>
+
+    <section class="query" aria-label="Your song">
+      <div class="actions">
+        <button id="listen" class="record" type="button" aria-describedby="listen-hint">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="record-label">Listen</span>
+        </button>
+        <div class="action-text">
+          <p id="listen-hint" class="hint">Turn the music up and hold your computer near the speaker.
+            It listens for 15 seconds.</p>
+          <button id="upload" class="text-button" type="button">Upload a song instead</button>
+          <input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" class="visually-hidden" tabindex="-1">
+        </div>
+      </div>
+
+      <figure class="scope">
+        <canvas id="spectrogram" aria-hidden="true"></canvas>
+        <figcaption id="status" role="status">What it hears will appear here.</figcaption>
+      </figure>
+    </section>
+
+    <section id="results" class="results" hidden>
+      <button id="back" class="text-button back" type="button" hidden>Back to the first results</button>
+      <h2 id="results-title" tabindex="-1"></h2>
+      <ol id="list" class="tracks"></ol>
+    </section>
+  </main>
+
+  <footer>
+    <p>All music comes from the <a href="https://freemusicarchive.org">Free Music Archive</a>. Each song is shared by
+      its artist under the Creative Commons licence shown next to it.</p>
+  </footer>
+
+  <audio id="player" preload="none"></audio>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

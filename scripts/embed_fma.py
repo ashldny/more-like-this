@@ -11,9 +11,7 @@ Output: embeddings/fma_<subset>_<model>.npz with `track_ids` and `embeddings`
 """
 
 import argparse
-import itertools
 import time
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -21,23 +19,10 @@ from tqdm import tqdm
 
 from more_like_this.data import EMBEDDINGS_DIR, SUBSETS, audio_file, embeddings_path, load_audio, load_tracks
 from more_like_this.embed import EMBEDDERS, get_embedder
+from more_like_this.parallel import bounded_map
 
 BATCH = 8  # clips per GPU batch (8 clips x 3 windows fits easily in 6 GB)
 AHEAD = 64  # clips decoded in advance; decoding is faster than the GPU, so this caps RAM use
-
-
-def bounded_map(pool, fn, items, ahead=AHEAD):
-    """Like pool.map, but runs at most `ahead` items in advance of the consumer.
-
-    pool.map would decode every clip as fast as it can and keep the results
-    waiting in memory: 8,000 clips at 48 kHz is ~46 GB.
-    """
-    items = iter(items)
-    pending = deque(pool.submit(fn, x) for x in itertools.islice(items, ahead))
-    while pending:
-        yield pending.popleft().result()
-        for x in itertools.islice(items, 1):
-            pending.append(pool.submit(fn, x))
 
 
 def main() -> None:
@@ -68,7 +53,7 @@ def main() -> None:
     start = time.time()
     # Decode audio on CPU threads while the GPU embeds the previous batch.
     with ThreadPoolExecutor(6) as pool:
-        results = bounded_map(pool, safe_load, tracks.index)
+        results = bounded_map(pool, safe_load, tracks.index, AHEAD)
         batch_ids, batch_wavs = [], []
         for track_id, result in tqdm(zip(tracks.index, results), total=len(tracks), mininterval=10):
             if result is None:

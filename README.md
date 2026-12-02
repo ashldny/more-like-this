@@ -19,7 +19,8 @@ Unlike most similar-song tools, which reuse Spotify's or Last.fm's listening dat
 - **Phase 3 done:** [`notebooks/03_scaling_up_with_faiss.ipynb`](notebooks/03_scaling_up_with_faiss.ipynb) moves to FMA medium (24,980 songs, 16 unbalanced genres) and a [FAISS](https://github.com/facebookresearch/faiss) search index. Findings:
   - The bigger catalog helped the big genres (Rock and Electronic: ~58% → ~75%) and hurt the small ones, whose neighbours get crowded out by Rock and Electronic: a lesson in **class imbalance**.
   - Exact search over 25,000 songs takes ~1 ms; HNSW (approximate) finds 99.5% of the true neighbours several times faster, which only starts to matter around a million songs. The app uses exact search.
-- **Phase 4 in progress:** a FastAPI backend ([`api.py`](src/more_like_this/api.py)): upload a song, get similar songs, with at most 2 per artist; search takes ~0.5 s.
+- **Phase 4 done:** a FastAPI backend ([`api.py`](src/more_like_this/api.py)): upload a song, get similar songs, with at most 2 per artist; search takes ~0.5 s. [`notebooks/04_microphone_robustness.ipynb`](notebooks/04_microphone_robustness.ipynb) simulates phone recordings (small speaker, room echo, background noise) of 800 songs. AST copes far better than CLAP: in a quiet room it still finds the original song in its top 10 for 62% of songs, CLAP for 18%. **Audio search switches to AST.**
+- **Phase 5 in progress:** the web page, served by the API at http://127.0.0.1:8000. Let it listen through the microphone for 15 seconds (drawing a live spectrogram) or upload a song, then play the results and dig deeper with "More like this".
 
 ## Roadmap
 
@@ -58,14 +59,22 @@ For notebook 03 and the app, download FMA medium (22 GB, kept zipped: songs are 
 
 ```powershell
 uv run python scripts/download_fma.py medium
-uv run python scripts/embed_fma.py --subset medium --per-genre 0
-uv run python scripts/build_index.py
+uv run python scripts/embed_fma.py --subset medium --model ast --per-genre 0
+uv run python scripts/build_index.py --model ast
 ```
 
-Start the API, then open http://127.0.0.1:8000/docs to upload a song and see its matches:
+Start the app, then open http://127.0.0.1:8000 (or http://127.0.0.1:8000/docs for the raw API):
 
 ```powershell
 uv run uvicorn more_like_this.api:app
+```
+
+For notebook 04, embed simulated microphone recordings with each model (~25 min in total):
+
+```powershell
+uv run python scripts/mic_robustness.py --model clap
+uv run python scripts/mic_robustness.py --model ast
+uv run python scripts/mic_robustness.py --model mfcc
 ```
 
 Run the tests with `uv run pytest`.
