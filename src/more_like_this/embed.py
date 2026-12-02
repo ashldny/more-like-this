@@ -18,7 +18,7 @@ import librosa
 import numpy as np
 import torch
 import torch.nn.functional as F
-from transformers import ASTFeatureExtractor, ASTModel, ClapModel, ClapProcessor
+from transformers import ASTFeatureExtractor, ASTForAudioClassification, ClapModel, ClapProcessor
 
 # Chosen by measurement, not reputation: on 400 FMA clips, this checkpoint's
 # nearest neighbours shared the query's genre 52.5% of the time, versus 22.6%
@@ -97,6 +97,10 @@ class AstEmbedder:
     Its classes include instruments and music genres, so its internal
     representation (768 numbers, taken just before the classification layer)
     should carry a lot of musical information.
+
+    The classification layer itself is kept too: `tag_probs` turns embeddings
+    into probabilities for AudioSet's 527 sound tags ("Acoustic guitar",
+    "Rapping", "Sad music"...), which is how the app explains its matches.
     """
 
     on_gpu = True
@@ -104,7 +108,10 @@ class AstEmbedder:
     def __init__(self, model_name: str = AST_MODEL, device: str | None = None):
         self.device = device or default_device()
         self.model_name = model_name
-        self.model = ASTModel.from_pretrained(model_name).to(self.device).eval()
+        classifier = ASTForAudioClassification.from_pretrained(model_name).to(self.device).eval()
+        self.model = classifier.audio_spectrogram_transformer  # the network that makes embeddings
+        self.head = classifier.classifier  # layer norm + linear layer: embedding -> 527 tag scores
+        self.tag_names: list[str] = [classifier.config.id2label[i] for i in range(classifier.config.num_labels)]
         self.feature_extractor = ASTFeatureExtractor.from_pretrained(model_name)
         self.sample_rate: int = self.feature_extractor.sampling_rate  # 16 kHz
         # 1024 spectrogram frames of 10 ms each: ~10.24 s per window
@@ -123,6 +130,20 @@ class AstEmbedder:
         with torch.autocast(self.device, dtype=torch.float16, enabled=self.device == "cuda"):
             window_embs = self.model(**inputs).pooler_output
         return average_windows(window_embs, owner, len(waveforms))
+
+    @torch.no_grad()
+    def tag_probs(self, embeddings: np.ndarray, batch: int = 4096) -> np.ndarray:
+        """Probability of each AudioSet tag, shape (n, 527), for song embeddings made by embed_audio.
+
+        The head starts with a layer norm, which ignores the length of the vector, so our
+        length-1 song embeddings work as they are. Tags read from the average of a song's
+        windows match tagging each window separately closely (top-5 tags agree ~90%).
+        """
+        out = []
+        for start in range(0, len(embeddings), batch):
+            x = torch.from_numpy(np.asarray(embeddings[start : start + batch], dtype=np.float32)).to(self.device)
+            out.append(torch.sigmoid(self.head(x)).cpu().numpy())  # sigmoid: each tag is a separate yes/no
+        return np.concatenate(out)
 
 
 class MfccEmbedder:

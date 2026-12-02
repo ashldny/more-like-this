@@ -1,6 +1,6 @@
 """Build a FAISS search index from saved embeddings (run scripts/embed_fma.py first).
 
-Run with:  uv run python scripts/build_index.py                          (FMA medium, CLAP, exact search)
+Run with:  uv run python scripts/build_index.py                          (FMA medium, AST, exact search)
            uv run python scripts/build_index.py --subset small --kind hnsw
 
 Output: embeddings/fma_<subset>_<model>_<kind>.faiss and .ids.npz, loaded with
@@ -18,7 +18,7 @@ from more_like_this.index import KINDS, SongIndex
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--subset", choices=SUBSETS, default="medium")
-    parser.add_argument("--model", choices=EMBEDDERS, default="clap")
+    parser.add_argument("--model", choices=EMBEDDERS, default="ast")
     parser.add_argument("--kind", choices=KINDS, default="flat")
     args = parser.parse_args()
 

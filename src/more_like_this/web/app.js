@@ -1,18 +1,27 @@
-// More Like This: record or upload a song, send it to the API, show similar songs.
+// More Like This: name a song (or upload one) and see songs like it.
 //
-// Both recordings and uploads are turned into WAV in the browser before sending.
-// The server then only ever reads WAV, and the browser can decode formats the
-// server can't (iPhone .m4a files, the microphone's own format).
-
-const LISTEN_SECONDS = 15;
-const MIN_SECONDS = 3;
+// Ways in:
+//  - by name: suggestions from iTunes while you type, or a pasted Spotify, YouTube or
+//    Apple Music link. The server then asks Last.fm (songs played around this one),
+//    ListenBrainz (artists played around this one) and the archive (songs in its
+//    genres) at once, and streams the merged list as each answers;
+//  - by file: the browser turns the upload into WAV (it can decode formats the server
+//    can't, like iPhone .m4a files) and the server compares it by sound with every
+//    song in the archive.
 const UPLOAD_SECONDS = 60; // the server only listens to the middle minute, so send no more
 const SAMPLE_RATE = 48000;
+const RESULTS = 10;
 
 const $ = (id) => document.getElementById(id);
-const listenButton = $("listen");
+const form = $("find");
+const input = $("q");
+const goButton = $("go");
+const choices = $("choices");
+const choiceList = $("choice-list");
+const suggestBox = $("suggestions");
 const uploadButton = $("upload");
 const fileInput = $("file");
+const scope = $("scope");
 const canvas = $("spectrogram");
 const statusLine = $("status");
 const results = $("results");
@@ -22,7 +31,7 @@ const backButton = $("back");
 const player = $("player");
 
 // ---------------------------------------------------------------------------
-// Spectrogram drawing, in the "magma" colours (dark purple -> orange -> pale yellow)
+// Spectrogram of an upload, in the "magma" colours (dark purple -> orange -> pale yellow)
 
 const MAGMA = ["#000004", "#1c1044", "#4f127b", "#812581", "#b5367a", "#e55964", "#fb8761", "#fec287", "#fcfdbf"];
 const LUT = (() => {
@@ -37,9 +46,7 @@ const LUT = (() => {
 })();
 
 const LOW_HZ = 50, HIGH_HZ = 16000; // vertical axis, on a log scale like the notebooks
-// Loudness range shown, in dB below the loudest sound: louder is brighter. Recordings
-// differ a lot in level (a file vs. a distant microphone), so the top adapts to each one.
-const RANGE_DB = 70;
+const RANGE_DB = 70; // loudness range shown, in dB below the loudest sound: louder is brighter
 
 class Spectrogram {
   constructor(el) {
@@ -53,8 +60,6 @@ class Spectrogram {
     this.el.height = Math.round(this.el.clientHeight * ratio);
     this.ctx.fillStyle = MAGMA[0];
     this.ctx.fillRect(0, 0, this.el.width, this.el.height);
-    this.x = 0;
-    this.top = -60; // raised as louder sounds arrive
   }
 
   // Which frequency bin each pixel row shows, for an FFT with `bins` bins up to `nyquist` Hz.
@@ -66,31 +71,18 @@ class Spectrogram {
     });
   }
 
-  // The decibel value shown in each pixel row.
-  pick(db, rows) {
-    return Float32Array.from(rows, (bin) => db[bin]);
-  }
-
-  // Draw one column (one value per pixel row) from x0 up to, not including, x1.
-  column(values, x0, x1) {
+  // Draw one column (one dB value per pixel row) at x.
+  column(values, x) {
     const h = this.el.height;
     const image = this.ctx.createImageData(1, h);
     for (let y = 0; y < h; y++) {
       const v = Math.round(Math.max(0, Math.min(1, 1 - (this.top - values[y]) / RANGE_DB)) * 255);
       image.data.set([LUT[v * 3], LUT[v * 3 + 1], LUT[v * 3 + 2], 255], y * 4);
     }
-    for (let x = Math.floor(x0); x < Math.floor(x1); x++) this.ctx.putImageData(image, x, 0);
+    this.ctx.putImageData(image, x, 0);
   }
 
-  // Live drawing: the brightest colour follows the loudest sound heard so far.
-  liveColumn(db, rows, x0, x1) {
-    const values = this.pick(db, rows);
-    for (const v of values) if (Number.isFinite(v) && v > this.top) this.top = v;
-    this.column(values, x0, x1);
-  }
-
-  // A whole recording at once (for uploads).
-  drawSamples(samples, rate) {
+  draw(samples, rate) {
     this.reset();
     const n = 2048, w = this.el.width;
     const rows = this.rowsToBins(n / 2, rate / 2);
@@ -98,12 +90,13 @@ class Spectrogram {
     const columns = [];
     for (let x = 0; x < w; x++) {
       const start = Math.max(0, Math.min(samples.length - n, Math.floor((x / w) * samples.length)));
-      columns.push(this.pick(spectrumDb(samples.subarray(start, start + n), window_), rows));
+      const db = spectrumDb(samples.subarray(start, start + n), window_);
+      columns.push(Float32Array.from(rows, (bin) => db[bin]));
     }
     // Brightest colour at the 99.5th percentile, so a few spikes don't darken everything else.
     const all = Float32Array.from(columns.flatMap((c) => Array.from(c))).sort();
     this.top = all[Math.floor(all.length * 0.995)];
-    columns.forEach((values, x) => this.column(values, x, x + 1));
+    columns.forEach((values, x) => this.column(values, x));
   }
 }
 
@@ -150,7 +143,6 @@ function fft(re, im) {
 }
 
 const spectrogram = new Spectrogram(canvas);
-spectrogram.reset();
 
 // ---------------------------------------------------------------------------
 // WAV encoding: 16-bit mono PCM
@@ -170,15 +162,8 @@ function toWav(samples, rate) {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-function concat(chunks) {
-  const out = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
-  let offset = 0;
-  for (const c of chunks) { out.set(c, offset); offset += c.length; }
-  return out;
-}
-
 // ---------------------------------------------------------------------------
-// Status line and busy state
+// Status line, busy state, and talking to the server
 
 function say(message, { error = false } = {}) {
   statusLine.textContent = message;
@@ -186,101 +171,309 @@ function say(message, { error = false } = {}) {
 }
 
 function setBusy(busy) {
-  listenButton.disabled = busy;
+  goButton.disabled = busy;
   uploadButton.disabled = busy;
+  choiceList.querySelectorAll("button").forEach((b) => (b.disabled = busy));
+}
+
+// Fetch JSON, turning failures into messages a person can act on.
+async function getJson(url, options) {
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch {
+    throw new Error("Can't reach the server. Check that it's running and try again.");
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong. Try again.");
+  return body;
+}
+
+// "Cássia Eller!" -> "cassia eller", to compare names however they're written.
+const plain = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// ---------------------------------------------------------------------------
+// The iTunes Search API: free, no key, and it allows pages on other sites to ask it
+// directly, so these requests go from the browser to Apple, not through our server.
+// It gives the suggestions while you type and the 30-second previews of well-known songs.
+
+async function itunes(term, limit) {
+  const params = new URLSearchParams({ term, entity: "song", media: "music", limit });
+  const response = await fetch(`https://itunes.apple.com/search?${params}`);
+  if (!response.ok) throw new Error(`iTunes answered ${response.status}`);
+  return (await response.json()).results ?? [];
 }
 
 // ---------------------------------------------------------------------------
-// Listening through the microphone
+// Suggestions while you type (an ARIA combobox: arrow keys move, Enter picks, Escape closes)
 
-const TAP = `
-class Tap extends AudioWorkletProcessor {
-  process(inputs) {
-    const channel = inputs[0][0];
-    if (channel) this.port.postMessage(channel.slice(0));
-    return true;
+const SUGGEST_DELAY_MS = 250; // wait for a pause in typing before asking
+let suggestions = []; // [{ artist, title, artwork, year }]
+let active = -1; // the highlighted suggestion
+let suggestTimer;
+let asked = 0; // numbers each request, so a slow answer to old text is ignored
+
+input.addEventListener("input", () => {
+  clearTimeout(suggestTimer);
+  const text = input.value.trim();
+  if (text.length < 2 || isLink(text)) {
+    closeSuggestions();
+    return;
   }
-}
-registerProcessor("tap", Tap);`;
+  suggestTimer = setTimeout(() => suggest(text), SUGGEST_DELAY_MS);
+});
 
-let recording = null; // set while listening
+input.addEventListener("paste", () => {
+  setTimeout(() => {
+    const text = input.value.trim();
+    if (isLink(text)) readLink(text);
+  });
+});
 
-async function startListening() {
-  let stream;
+input.addEventListener("keydown", (event) => {
+  if (suggestBox.hidden) return;
+  const n = suggestions.length;
+  if (event.key === "ArrowDown") setActive((active + 1) % n);
+  else if (event.key === "ArrowUp") setActive(active <= 0 ? n - 1 : active - 1);
+  else if (event.key === "Escape") closeSuggestions();
+  else if (event.key === "Enter" && active >= 0) pick(suggestions[active]);
+  else return;
+  event.preventDefault();
+});
+
+// Close the list when focus leaves the search box (a click on a suggestion keeps focus: see mousedown below).
+input.addEventListener("blur", () => closeSuggestions());
+
+async function suggest(text) {
+  const mine = ++asked;
+  let found;
   try {
-    // Echo cancellation, noise suppression and automatic gain are made for voices
-    // on calls. They treat music as noise and damage it, so all three are off.
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-    });
+    found = await itunes(text, 8);
+  } catch {
+    found = []; // no suggestions: Search still works, through MusicBrainz
+  }
+  if (mine !== asked || input.value.trim() !== text || document.activeElement !== input) return;
+  const seen = new Set();
+  suggestions = found
+    .map((r) => ({ artist: r.artistName, title: r.trackName, artwork: r.artworkUrl60,
+                   year: r.releaseDate?.slice(0, 4) }))
+    .filter((s) => {
+      const key = plain(`${s.artist}|${s.title}`);
+      return s.artist && s.title && !seen.has(key) && seen.add(key);
+    })
+    .slice(0, 6);
+  if (!suggestions.length) {
+    closeSuggestions();
+    return;
+  }
+  suggestBox.replaceChildren(...suggestions.map(suggestionRow));
+  suggestBox.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+  setActive(0); // Enter picks the first one, as the highlight shows
+}
+
+function suggestionRow(song, i) {
+  const li = document.createElement("li");
+  li.id = `suggestion-${i}`;
+  li.className = "suggestion";
+  li.setAttribute("role", "option");
+  const art = document.createElement("img");
+  art.src = song.artwork ?? "";
+  art.alt = "";
+  art.width = art.height = 40;
+  art.loading = "lazy";
+  const title = document.createElement("span");
+  title.className = "suggestion-title";
+  title.textContent = song.title;
+  const by = document.createElement("span");
+  by.className = "suggestion-by";
+  by.textContent = song.year ? `${song.artist}, ${song.year}` : song.artist;
+  li.append(art, title, by);
+  li.addEventListener("mousedown", (event) => event.preventDefault()); // keep focus in the box
+  li.addEventListener("click", () => pick(song));
+  li.addEventListener("mousemove", () => i !== active && setActive(i));
+  return li;
+}
+
+function setActive(i) {
+  active = i;
+  suggestBox.querySelectorAll("[role=option]").forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
+  if (i >= 0) input.setAttribute("aria-activedescendant", `suggestion-${i}`);
+  else input.removeAttribute("aria-activedescendant");
+}
+
+function closeSuggestions() {
+  asked++; // ignore answers still on their way
+  suggestBox.hidden = true;
+  suggestions = [];
+  setActive(-1);
+  input.setAttribute("aria-expanded", "false");
+}
+
+function pick(song) {
+  closeSuggestions();
+  input.value = `${song.title}, ${song.artist}`;
+  songsLike({ artist: song.artist, title: song.title }, { first: true });
+}
+
+// ---------------------------------------------------------------------------
+// Searching: a pasted link, or words (MusicBrainz, when there are no suggestions to pick from)
+
+const isLink = (text) => /^https?:\/\/\S+$/i.test(text);
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (text.length < 2) return;
+  if (isLink(text)) return readLink(text);
+  clearTimeout(suggestTimer);
+  closeSuggestions();
+  setBusy(true);
+  choices.hidden = true;
+  say(`Looking up “${text}”…`);
+  try {
+    const found = await getJson(`/songs/search?q=${encodeURIComponent(text)}`);
+    if (!found.length) {
+      say(`No songs found for “${text}”. Check the spelling, or add the artist's name.`, { error: true });
+      return;
+    }
+    choiceList.replaceChildren(...found.map(choice));
+    choices.hidden = false;
+    say(`${found.length === 1 ? "One song" : `${found.length} songs`} found. Pick yours, or add the artist's name if it isn't there.`);
+    choiceList.querySelector("button").focus();
   } catch (e) {
-    say(e.name === "NotAllowedError"
-      ? "Microphone access is blocked. Allow it from the icon in your browser's address bar, or upload a song instead."
-      : "No microphone was found. Upload a song instead.", { error: true });
-    return;
+    say(e.message, { error: true });
+  } finally {
+    setBusy(false);
   }
+});
 
-  const audio = new AudioContext({ sampleRate: SAMPLE_RATE });
-  const source = audio.createMediaStreamSource(stream);
-  const analyser = audio.createAnalyser();
-  analyser.fftSize = 2048;
-  analyser.smoothingTimeConstant = 0.3;
-  await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: "text/javascript" })));
-  const tap = new AudioWorkletNode(audio, "tap");
-  const silent = audio.createGain();
-  silent.gain.value = 0; // the tap must be connected to run, but we don't want to hear ourselves
-  source.connect(analyser);
-  source.connect(tap).connect(silent).connect(audio.destination);
+function choice(song) {
+  const li = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "choice";
+  const title = document.createElement("span");
+  title.className = "choice-title";
+  title.textContent = song.title;
+  const by = document.createElement("span");
+  by.className = "choice-by";
+  by.textContent = song.year ? `${song.artist}, ${song.year}` : song.artist;
+  button.append(title, by);
+  button.addEventListener("click", () => songsLike(song, { first: true }));
+  li.append(button);
+  return li;
+}
 
-  const chunks = [];
-  tap.port.onmessage = (event) => chunks.push(event.data);
+// A Spotify, YouTube or Apple Music link: the server reads the song's name from the site's
+// public link preview (never its audio). Spotify's preview has no artist, so its title goes
+// into the box and the suggestions offer the versions to pick from.
+const SITES = { spotify: "Spotify", youtube: "YouTube", apple: "Apple Music" };
 
-  spectrogram.reset();
-  const rows = spectrogram.rowsToBins(analyser.frequencyBinCount, audio.sampleRate / 2);
-  const db = new Float32Array(analyser.frequencyBinCount);
-  const started = performance.now();
+async function readLink(url) {
+  clearTimeout(suggestTimer);
+  closeSuggestions();
+  choices.hidden = true;
+  setBusy(true);
+  say("Reading the link…");
+  let song;
+  try {
+    song = await getJson(`/links?url=${encodeURIComponent(url)}`);
+  } catch (e) {
+    say(e.message, { error: true });
+    return;
+  } finally {
+    setBusy(false);
+  }
+  if (song.artist) {
+    input.value = `${song.title}, ${song.artist}`;
+    songsLike({ artist: song.artist, title: song.title }, { first: true });
+  } else {
+    input.value = song.title;
+    input.focus();
+    say(`That's “${song.title}”, but ${SITES[song.source]} doesn't say who it's by. Pick the right one below.`);
+    suggest(song.title);
+  }
+}
 
-  recording = { stream, audio, chunks, frame: 0 };
-  listenButton.setAttribute("aria-pressed", "true");
-  listenButton.querySelector(".record-label").textContent = "Stop";
-  uploadButton.disabled = true;
+// ---------------------------------------------------------------------------
+// Songs like a named song, streamed: Last.fm, ListenBrainz and the archive each answer
+// at their own pace, and the list grows as they do.
 
-  const draw = () => {
-    if (!recording) return;
-    const seconds = (performance.now() - started) / 1000;
-    analyser.getFloatFrequencyData(db);
-    // The drawing fills the strip from left to right over the 15 seconds: it is also the progress bar.
-    const x = Math.min(1, seconds / LISTEN_SECONDS) * canvas.width;
-    spectrogram.liveColumn(db, rows, spectrogram.x, Math.max(x, spectrogram.x + 1));
-    spectrogram.x = Math.max(x, spectrogram.x + 1);
-    say(`Listening… ${Math.ceil(LISTEN_SECONDS - seconds)} s left`);
-    if (seconds >= LISTEN_SECONDS) stopListening();
-    else recording.frame = requestAnimationFrame(draw);
+const SOURCE_NAMES = { lastfm: "Last.fm", listenbrainz: "ListenBrainz", archive: "the archive" };
+let stream = null; // the one search running; a new one stops it
+
+function songsLike(song, { first = false } = {}) {
+  stream?.close();
+  stopPlaying();
+  scope.hidden = true;
+  choices.hidden = true;
+  say(`Finding songs like “${song.title}”…`);
+
+  const params = new URLSearchParams({ k: RESULTS });
+  if (song.artist && song.title) {
+    params.set("artist", song.artist);
+    params.set("title", song.title);
+  } else {
+    params.set("mbid", song.mbid);
+  }
+  const view = { title: `Songs like “${song.title}” by ${song.artist}`, tracks: [], query: song };
+  if (first) firstResults = view;
+  let updated = false;
+  let shown = false; // shown once, when the first results arrive; later updates only redraw it
+
+  const apply = (body) => {
+    updated = true;
+    view.query = body.song;
+    view.title = `Songs like “${body.song.title}” by ${body.song.artist}`;
+    view.tracks = body.results;
+    if (current === view) render(view);
+    else if (!shown && body.results.length && stream === source) {
+      shown = true;
+      show(view, { nested: !first });
+    }
+    describe(body);
   };
-  recording.frame = requestAnimationFrame(draw);
+
+  const source = new EventSource(`/songs/like/stream?${params}`);
+  stream = source;
+  source.addEventListener("update", (e) => apply(JSON.parse(e.data)));
+  source.addEventListener("done", () => source.close());
+  source.addEventListener("failed", (e) => {
+    source.close();
+    say(JSON.parse(e.data).detail, { error: true });
+  });
+  source.addEventListener("error", async () => {
+    // A dropped connection, or the server refused the request before streaming (a bad id, say).
+    source.close();
+    if (stream !== source) return;
+    if (updated) {
+      say("Lost the connection to the server. These are the results that arrived.", { error: true });
+      return;
+    }
+    try {
+      apply(await getJson(`/songs/like?${params}`)); // the same search in one piece, which says what went wrong
+    } catch (err) {
+      say(err.message, { error: true });
+    }
+  });
 }
 
-async function stopListening() {
-  if (!recording) return;
-  const { stream, audio, chunks, frame } = recording;
-  recording = null;
-  cancelAnimationFrame(frame);
-  stream.getTracks().forEach((t) => t.stop());
-  const rate = audio.sampleRate;
-  await audio.close();
-  listenButton.setAttribute("aria-pressed", "false");
-  listenButton.querySelector(".record-label").textContent = "Listen";
-  uploadButton.disabled = false;
-
-  const samples = concat(chunks);
-  if (samples.length < MIN_SECONDS * rate) {
-    say(`That was under ${MIN_SECONDS} seconds. Let it listen a little longer.`, { error: true });
-    return;
+// The status line under the search box: the song as MusicBrainz knows it, and what's still coming.
+function describe(body) {
+  const s = body.song;
+  const name = `“${s.title}” by ${s.artist}${s.year ? ` (${s.year})` : ""}.`;
+  const tags = s.genres.length ? ` MusicBrainz tags it ${joinWords(s.genres.slice(0, 4))}.` : "";
+  if (body.waiting_for.length) {
+    say(`${name}${tags} Still asking ${joinWords(body.waiting_for.map((n) => SOURCE_NAMES[n]))}…`);
+  } else if (!body.results.length) {
+    say(`Couldn't find songs like ${name} Nobody has logged plays of it or tagged its genres yet. ` +
+        "Try another version of it, or another song.", { error: true });
+  } else {
+    say(`${name}${tags}`);
   }
-  await search(toWav(samples, rate), "your recording");
 }
-
-listenButton.addEventListener("click", () => (recording ? stopListening() : startListening()));
 
 // ---------------------------------------------------------------------------
 // Uploading a file
@@ -291,7 +484,9 @@ fileInput.addEventListener("change", async () => {
   const file = fileInput.files[0];
   fileInput.value = "";
   if (!file) return;
+  stream?.close();
   setBusy(true);
+  choices.hidden = true;
   say(`Opening ${file.name}…`);
   let decoded;
   try {
@@ -303,8 +498,9 @@ fileInput.addEventListener("change", async () => {
     return;
   }
   const samples = middleMinute(mono(decoded), decoded.sampleRate);
-  spectrogram.drawSamples(samples, decoded.sampleRate);
-  await search(toWav(samples, decoded.sampleRate), file.name.replace(/\.[^.]+$/, ""));
+  scope.hidden = false;
+  spectrogram.draw(samples, decoded.sampleRate);
+  await searchAudio(toWav(samples, decoded.sampleRate), file.name.replace(/\.[^.]+$/, ""));
 });
 
 function mono(buffer) {
@@ -323,70 +519,77 @@ function middleMinute(samples, rate) {
   return samples.subarray(start, start + size);
 }
 
-// ---------------------------------------------------------------------------
-// Searching and showing results
-
-let firstResults = null; // so "more like this" can come back to the original search
-
-async function search(wav, label) {
-  setBusy(true);
+async function searchAudio(wav, label) {
   say("Finding songs that sound like this…");
   const form = new FormData();
-  form.append("file", wav, "recording.wav");
+  form.append("file", wav, "upload.wav");
   try {
-    const response = await fetch("/search?k=10", { method: "POST", body: form });
-    const body = await response.json();
-    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "The search failed. Try again.");
-    say(`Listened to ${Math.round(body.seconds_used)} seconds.`);
+    const body = await getJson(`/search?k=${RESULTS}`, { method: "POST", body: form });
+    const heard = body.heard?.length ? ` and heard ${joinWords(body.heard)}` : "";
+    say(`Listened to ${Math.round(body.seconds_used)} seconds${heard}.`);
     firstResults = { title: `Songs that sound like ${label}`, tracks: body.results };
     show(firstResults);
   } catch (e) {
-    say(e instanceof TypeError ? "Can't reach the server. Check that it's running and try again." : e.message,
-      { error: true });
+    say(e.message, { error: true });
   } finally {
     setBusy(false);
   }
 }
 
-async function moreLike(track) {
-  const response = await fetch(`/tracks/${track.track_id}/similar?k=10`);
-  if (!response.ok) {
-    say("Couldn't load songs like that one. Try again.", { error: true });
-    return;
+// ---------------------------------------------------------------------------
+// Showing results
+
+let firstResults = null; // so "more like this" can come back to the first results
+let current = null; // the results on screen
+
+async function moreLikeCatalogSong(track) {
+  setBusy(true);
+  try {
+    const tracks = await getJson(`/tracks/${track.track_id}/similar?k=${RESULTS}`);
+    show({ title: `Songs that sound like “${track.title ?? "Untitled"}” by ${track.artist ?? "an unknown artist"}`,
+           tracks }, { nested: true });
+  } catch (e) {
+    say(e.message, { error: true });
+  } finally {
+    setBusy(false);
   }
-  show({ title: `Songs like “${track.title ?? "Untitled"}” by ${track.artist ?? "an unknown artist"}`,
-         tracks: await response.json() }, { nested: true });
 }
 
 backButton.addEventListener("click", () => show(firstResults));
 
-function show({ title, tracks }, { nested = false } = {}) {
+function show(view, { nested = false } = {}) {
   stopPlaying();
+  current = view;
   results.hidden = false;
   backButton.hidden = !nested;
-  resultsTitle.textContent = title;
-  list.replaceChildren(...tracks.map(row));
+  render(view);
   resultsTitle.focus({ preventScroll: true });
   results.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+// Draw the list. Rows already on screen are kept and only moved, so a song that's playing keeps
+// playing while new results stream in around it.
+function render(view) {
+  resultsTitle.textContent = view.title;
+  view.rows ??= new Map(); // key -> { data, li }
+  const rows = view.tracks.map((t) => {
+    const key = t.kind === "popular" ? `popular:${plain(t.artist)}|${plain(t.title)}` : `catalog:${t.track_id}`;
+    const data = JSON.stringify(t);
+    let row = view.rows.get(key);
+    if (!row || (row.data !== data && playing?.li !== row.li)) {
+      row = { data, li: t.kind === "popular" ? popularRow(t, view.query) : catalogRow(t, view.query) };
+      view.rows.set(key, row);
+    }
+    return row.li;
+  });
+  list.replaceChildren(...rows);
+  if (playing && !list.contains(playing.li)) stopPlaying();
 }
 
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
 
-function row(track) {
-  const li = document.createElement("li");
-  li.className = "track";
-  li.dataset.id = track.track_id;
-  const title = track.title ?? "Untitled";
-  const artist = track.artist ?? "Unknown artist";
-
-  const play = document.createElement("button");
-  play.className = "play";
-  play.type = "button";
-  play.innerHTML = PLAY;
-  play.setAttribute("aria-label", `Play “${title}” by ${artist}`);
-  play.addEventListener("click", () => toggle(li, track, play));
-
+function nameCell(title, artist) {
   const name = document.createElement("div");
   name.className = "name";
   name.append(title, document.createElement("br"));
@@ -394,34 +597,155 @@ function row(track) {
   by.className = "artist";
   by.textContent = artist;
   name.append(by);
+  return name;
+}
 
-  const about = document.createElement("div");
-  about.className = "about";
-  const genre = document.createElement("span");
-  genre.className = "genre";
-  genre.textContent = track.genre ?? "";
-  const match = document.createElement("span");
-  match.className = "match";
-  match.style.setProperty("--m", Math.max(0, Math.min(1, track.similarity)).toFixed(3));
-  match.setAttribute("role", "img");
-  match.setAttribute("aria-label", `Similarity ${Math.round(track.similarity * 100)} out of 100`);
-  match.title = `Similarity ${Math.round(track.similarity * 100)} out of 100`;
-  match.append(document.createElement("i"));
-  const licence = document.createElement("span");
-  licence.className = "licence";
-  licence.textContent = shortLicence(track.license);
-  if (track.license) licence.title = track.license;
-  about.append(genre, match, licence);
+function playButton(li, label, source) {
+  const play = document.createElement("button");
+  play.className = "play";
+  play.type = "button";
+  play.innerHTML = PLAY;
+  play.setAttribute("aria-label", label);
+  play.addEventListener("click", () => toggle(li, play, source));
+  return play;
+}
 
+function moreButton(title, onClick) {
   const more = document.createElement("button");
   more.className = "text-button more";
   more.type = "button";
   more.textContent = "More like this";
   more.setAttribute("aria-label", `More songs like “${title}”`);
-  more.addEventListener("click", () => moreLike(track));
+  more.addEventListener("click", onClick);
+  return more;
+}
 
-  li.append(play, name, about, more);
+function link(text, href, label) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.textContent = text;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  if (label) a.setAttribute("aria-label", label);
+  return a;
+}
+
+function span(text, className) {
+  const s = document.createElement("span");
+  s.textContent = text;
+  if (className) s.className = className;
+  return s;
+}
+
+// A Free Music Archive song: the whole song plays right here.
+function catalogRow(track, query) {
+  const li = document.createElement("li");
+  li.className = "track";
+  const title = track.title ?? "Untitled";
+  const artist = track.artist ?? "Unknown artist";
+
+  const play = playButton(li, `Play “${title}” by ${artist}`, async () => `/tracks/${track.track_id}/audio`);
+
+  const about = document.createElement("div");
+  about.className = "about";
+  const match = document.createElement("span");
+  match.className = "match";
+  const score = Math.round(Math.max(0, Math.min(1, track.similarity)) * 100);
+  match.style.setProperty("--m", (score / 100).toFixed(2));
+  match.setAttribute("role", "img");
+  match.setAttribute("aria-label", `Match ${score} out of 100`);
+  match.title = `Match ${score} out of 100`;
+  match.append(document.createElement("i"));
+  const licence = span(shortLicence(track.license));
+  if (track.license) licence.title = track.license;
+  about.append(span("Free Music Archive", "source"), span(track.genre ?? "", "genre"), match, licence);
+
+  const why = document.createElement("p");
+  why.className = "why";
+  if (track.reasons?.length) {
+    why.textContent = track.basis === "genre"
+      ? `Sounds like ${joinWords(track.reasons)}, from the genres of “${query?.title ?? "your song"}”`
+      : `Both have ${joinWords(track.reasons)}`;
+  }
+
+  li.append(play, nameCell(title, artist), about, why, moreButton(title, () => moreLikeCatalogSong(track)));
   return li;
+}
+
+// A well-known song found through listening data: a 30-second Apple Music preview plays here,
+// next to a link to the song on Apple Music (Apple's terms ask for both together).
+function popularRow(song, query) {
+  const li = document.createElement("li");
+  li.className = "track popular";
+  const words = `${song.artist} ${song.title}`;
+
+  const apple = link("Apple Music", `https://music.apple.com/search?term=${encodeURIComponent(words)}`,
+    `“${song.title}” on Apple Music (opens a new tab)`);
+  const play = playButton(li, `Play a preview of “${song.title}” by ${song.artist}`, async () => {
+    const preview = await previewOf(song);
+    apple.href = preview.page;
+    return preview.url;
+  });
+
+  const about = document.createElement("div");
+  about.className = "about";
+  about.append(span("Well known", "source"));
+  if (song.listeners) about.append(span(`${song.listeners.toLocaleString()} listeners on ListenBrainz`));
+  about.append(apple,
+    link("YouTube", `https://www.youtube.com/results?search_query=${encodeURIComponent(words)}`),
+    link("Spotify", `https://open.spotify.com/search/${encodeURIComponent(words)}`));
+
+  const why = document.createElement("p");
+  why.className = "why";
+  why.textContent = becauseOf(song, query);
+
+  li.append(play, nameCell(song.title, song.artist), about, why,
+    moreButton(song.title, () => songsLike(song)));
+  return li;
+}
+
+// Last.fm pairs songs; ListenBrainz pairs artists.
+function becauseOf(song, query) {
+  const songs = `People who play “${query.title}” also play this`;
+  if (!song.found_by.includes("listenbrainz")) return songs;
+  if (!song.found_by.includes("lastfm")) return `People who listen to ${query.artist} also play ${song.artist}`;
+  return `${songs}, and ${query.artist}'s listeners play ${song.artist} too`;
+}
+
+// The song's 30-second preview on iTunes: the result by the same artist with the same title.
+const previews = new Map(); // so a second click doesn't ask Apple again
+
+function previewOf(song) {
+  const key = plain(`${song.artist}|${song.title}`);
+  if (!previews.has(key)) {
+    previews.set(key, findPreview(song).catch((e) => {
+      previews.delete(key); // try again next time: Apple may only have been busy
+      throw e;
+    }));
+  }
+  return previews.get(key);
+}
+
+async function findPreview(song) {
+  let found;
+  try {
+    found = await itunes(`${song.artist} ${song.title}`, 10);
+  } catch {
+    throw new Error("Apple Music didn't answer. Try again in a moment, or use the YouTube or Spotify link.");
+  }
+  const artist = plain(song.artist);
+  const title = plain(song.title.replace(/\s*[([].*?[)\]]/g, "").split(" - ")[0]);
+  const byArtist = found.filter((r) => r.previewUrl && r.artistName &&
+    (plain(r.artistName).includes(artist) || artist.includes(plain(r.artistName))));
+  const best = byArtist.find((r) => plain(r.trackName ?? "") === title) ??
+               byArtist.find((r) => plain(r.trackName ?? "").startsWith(title));
+  if (!best) throw new Error(`Apple Music has no preview of “${song.title}”. Try the YouTube or Spotify link.`);
+  return { url: best.previewUrl, page: best.trackViewUrl };
+}
+
+// ["a", "b", "c"] -> "a, b and c"
+function joinWords(words) {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 // "Attribution-NonCommercial-ShareAlike 3.0 International" -> "CC BY-NC-SA 3.0"
@@ -437,21 +761,37 @@ function shortLicence(text) {
 }
 
 // ---------------------------------------------------------------------------
-// Playing results: one shared player, one song at a time
+// Playing: one shared player, one song at a time. `source` gives the audio's address
+// (it may have to look it up first, like an Apple preview) or throws a message to show.
 
 let playing = null;
 
-function toggle(li, track, button) {
+async function toggle(li, button, source) {
   if (playing?.li === li) {
     if (player.paused) { player.play(); setPlaying(li, button, true); }
     else { player.pause(); setPlaying(li, button, false); }
     return;
   }
   stopPlaying();
-  player.src = `/tracks/${track.track_id}/audio`;
-  player.play().catch(() => say("That song couldn't be played.", { error: true }));
-  playing = { li, button };
+  const mine = { li, button };
+  playing = mine;
   setPlaying(li, button, true);
+  let src;
+  try {
+    src = await source();
+  } catch (e) {
+    if (playing !== mine) return; // another song was picked meanwhile
+    stopPlaying();
+    say(e.message, { error: true });
+    return;
+  }
+  if (playing !== mine) return; // another song was picked meanwhile
+  player.src = src;
+  player.play().catch(() => {
+    if (playing !== mine) return; // stopped on purpose (another song, new results), not a failure
+    stopPlaying();
+    say("That song couldn't be played.", { error: true });
+  });
 }
 
 function setPlaying(li, button, on) {

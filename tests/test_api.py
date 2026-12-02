@@ -128,7 +128,7 @@ def test_track_details_and_missing_licence(setup):
     client, _ = setup
     assert client.get("/tracks/101").json() == {
         "track_id": 101, "title": "Song 101", "artist": "Artist 1", "genre": "Rock",
-        "license": "CC BY", "audio_url": "/tracks/101/audio"}
+        "license": "CC BY", "audio_url": "/tracks/101/audio", "sounds": []}
     assert client.get("/tracks/100").json()["license"] is None
 
 
@@ -183,3 +183,47 @@ def test_web_page_is_served_without_hiding_the_api(setup):
     assert page.status_code == 200 and "More Like This" in page.text and "/app.js" in page.text
     assert client.get("/app.js").status_code == 200 and client.get("/style.css").status_code == 200
     assert client.get("/health").json()["model"] == "fake"  # API routes still win
+
+
+class TaggingEmbedder(FakeEmbedder):
+    """Like FakeEmbedder, and can also tag sounds, as AST does: tag i is "on" when dimension i is high."""
+
+    tag_names = ["Music", "Acoustic guitar", "Drum", "Female singing", "Sad music"]
+
+    def tag_probs(self, embeddings):
+        return 1 / (1 + np.exp(-3 * np.asarray(embeddings)[:, : len(self.tag_names)]))
+
+
+@pytest.fixture
+def tagging(setup):
+    client, embedder = setup
+    service = client.app.state.service
+    tagger = TaggingEmbedder(embedder.catalog)
+    tagged = SearchService(service.index, service.tracks, tagger, audio=service._audio, embeddings=embedder.catalog)
+    with TestClient(create_app(tagged)) as tagged_client:
+        yield tagged_client, tagged
+
+
+def test_untagged_model_gives_no_reasons(setup):
+    client, _ = setup
+    body = upload(client, tone(pitch=230)).json()
+    assert body["heard"] == [] and all(m["reasons"] == [] for m in body["results"])
+
+
+def test_search_says_what_it_heard_and_why_each_song_matches(tagging):
+    client, service = tagging
+    body = upload(client, tone(pitch=230)).json()  # sounds like song 103
+    names = {"acoustic guitar", "drum", "female singing", "sad music"}
+    assert body["heard"] and set(body["heard"]) <= names  # "music" is never a reason
+    best = body["results"][0]
+    assert best["track_id"] == 103
+    # A song shares with itself every sound that stands out in it (up to 3).
+    assert best["reasons"] == service.heard_in(103)[:3]
+    assert all(set(m["reasons"]) <= names for m in body["results"])
+
+
+def test_similar_and_track_details_include_sounds(tagging):
+    client, service = tagging
+    assert client.get("/tracks/104").json()["sounds"] == service.heard_in(104)
+    results = client.get("/tracks/104/similar").json()
+    assert any(m["reasons"] for m in results)

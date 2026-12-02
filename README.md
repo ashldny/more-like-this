@@ -1,8 +1,8 @@
 # More Like This
 
-Type a song, get songs that **sound** like it — with explanations of why they match, and sliders to steer the results ("same vibe, but faster").
+Name a song or upload one, and get songs like it, with an explanation of why each one matches.
 
-Unlike most similar-song tools, which reuse Spotify's or Last.fm's listening data, More Like This uses a machine learning model that listens to the audio itself. Results come from the [Free Music Archive](https://github.com/mdeff/fma), so you discover lesser-known artists instead of the same hits.
+Results mix two kinds of songs. **Well-known songs** come from what people listen to: [Last.fm](https://www.last.fm) knows which songs are played together, and [ListenBrainz](https://listenbrainz.org) which artists. **Lesser-known songs** come from the [Free Music Archive](https://github.com/mdeff/fma), found by a machine learning model that listens to the audio itself, so you also discover artists that listening data never surfaces.
 
 ## Status
 
@@ -15,12 +15,16 @@ Unlike most similar-song tools, which reuse Spotify's or Last.fm's listening dat
   | AST (`MIT/ast-finetuned-audioset-10-10-0.4593`) | **52.8%** | **58.5%** |
   | CLAP (`laion/clap-htsat-unfused`) | 51.4% | 58.3% |
 
-  AST's lead is small but real (bootstrap 95% interval +0.8 to +1.9 points). CLAP stays the default for now because it also understands text; microphone robustness (Phase 4) decides.
+  AST's lead is small but real (bootstrap 95% interval +0.8 to +1.9 points). CLAP also understands text, so microphone robustness (Phase 4) decides which one the app uses.
 - **Phase 3 done:** [`notebooks/03_scaling_up_with_faiss.ipynb`](notebooks/03_scaling_up_with_faiss.ipynb) moves to FMA medium (24,980 songs, 16 unbalanced genres) and a [FAISS](https://github.com/facebookresearch/faiss) search index. Findings:
   - The bigger catalog helped the big genres (Rock and Electronic: ~58% → ~75%) and hurt the small ones, whose neighbours get crowded out by Rock and Electronic: a lesson in **class imbalance**.
   - Exact search over 25,000 songs takes ~1 ms; HNSW (approximate) finds 99.5% of the true neighbours several times faster, which only starts to matter around a million songs. The app uses exact search.
 - **Phase 4 done:** a FastAPI backend ([`api.py`](src/more_like_this/api.py)): upload a song, get similar songs, with at most 2 per artist; search takes ~0.5 s. [`notebooks/04_microphone_robustness.ipynb`](notebooks/04_microphone_robustness.ipynb) simulates phone recordings (small speaker, room echo, background noise) of 800 songs. AST copes far better than CLAP: in a quiet room it still finds the original song in its top 10 for 62% of songs, CLAP for 18%. **Audio search switches to AST.**
-- **Phase 5 in progress:** the web page, served by the API at http://127.0.0.1:8000. Let it listen through the microphone for 15 seconds (drawing a live spectrogram) or upload a song, then play the results and dig deeper with "More like this".
+- **Phase 5 done:** the web page, served by the API at http://127.0.0.1:8000. Upload a song (it draws its spectrogram), then play the results and dig deeper with "More like this". An early version could also listen through the microphone; it was dropped as too much work for what it added (notebook 04 stays as the study that picked AST).
+- **Phase 6 in progress:** explainable matches ([`tags.py`](src/more_like_this/tags.py)). AST was trained to tag 527 [AudioSet](https://research.google.com/audioset/) sounds, so its own classifier turns every song into tag probabilities ("acoustic guitar", "rapping", "sad music"…). The page says what it heard in your song, and under each result which sounds both share: a tag counts only when a song has it clearly more than a typical catalog song, so "music" never shows up as a reason.
+  - **Search by name** ([`metabrainz.py`](src/more_like_this/metabrainz.py), [`names.py`](src/more_like_this/names.py)): type a song, pick it from [MusicBrainz](https://musicbrainz.org) results (ListenBrainz play counts put the original above covers), and get well-known songs that its listeners also play, mixed with archive songs that have its genres. MusicBrainz genres ("dream pop", "slowcore") are mapped to AST's genre tags by a plain keyword table ([`genres.py`](src/more_like_this/genres.py)). The two lists are merged with *reciprocal rank fusion*. Free; a free ListenBrainz token gives the full list of well-known songs. See [docs/query-input.md](docs/query-input.md) for the terms.
+  - **Ideas borrowed from [ilovethattrack.app](https://ilovethattrack.app):** suggestions while you type, from the free iTunes Search API, asked by the browser directly (it also fixes searches MusicBrainz got wrong: "karma police" now finds Radiohead first). Pasted Spotify, YouTube and Apple Music links, read through each site's public link preview ([`links.py`](src/more_like_this/links.py)); only the song's name is read, and only those sites are asked. Song-level "people who play this also play" from Last.fm ([`lastfm.py`](src/more_like_this/lastfm.py), needs a free API key). Results stream in as each source answers (server-sent events on `/songs/like/stream`): archive songs show up after about 2 seconds, ListenBrainz's after 4 to 15. Well-known songs play a 30-second Apple Music preview in the page.
+  - Vibe sliders are next.
 
 ## Roadmap
 
@@ -30,9 +34,9 @@ Unlike most similar-song tools, which reuse Spotify's or Last.fm's listening dat
 | 1 | Notebook: turn songs into embeddings with a pretrained audio model, find nearest neighbours, listen to the results |
 | 2 | Evaluate: measure result quality (e.g. genre agreement), compare audio models |
 | 3 | Scale to FMA medium (25k songs) with a FAISS index |
-| 4 | Backend API (FastAPI): upload a song or let it listen through the microphone → similar songs ([why not links?](docs/query-input.md)) |
+| 4 | Backend API (FastAPI): upload a song → similar songs ([why not links?](docs/query-input.md)) |
 | 5 | Web front end |
-| 6 | Explainable matches and vibe sliders |
+| 6 | Explainable matches, search by name, vibe sliders |
 | 7 | Deploy |
 
 ## Setup
@@ -68,6 +72,12 @@ Start the app, then open http://127.0.0.1:8000 (or http://127.0.0.1:8000/docs fo
 ```powershell
 uv run uvicorn more_like_this.api:app
 ```
+
+Searching by name asks MusicBrainz and ListenBrainz, which want every app to say who it is. Before running the app for other people, set `MLT_USER_AGENT` to your app's name and a contact, for example `$env:MLT_USER_AGENT = "MyApp/0.1 ( https://example.com/contact )"`.
+
+ListenBrainz needs a free account token to list an artist's top songs (without it, fewer well-known songs are shown). Copy yours from https://listenbrainz.org/settings/ and set it in the terminal that runs the app, never in a file in this repo: `$env:MLT_LISTENBRAINZ_TOKEN = "..."`.
+
+Last.fm's song-by-song suggestions need a free API key: create one at https://www.last.fm/api/account/create (only the application name is required) and set it the same way: `$env:MLT_LASTFM_KEY = "..."`. Without it the app works, with ListenBrainz and the archive only. Last.fm data may only be used non-commercially.
 
 For notebook 04, embed simulated microphone recordings with each model (~25 min in total):
 
