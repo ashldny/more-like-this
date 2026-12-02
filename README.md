@@ -6,7 +6,7 @@ Unlike most similar-song tools, which reuse Spotify's or Last.fm's listening dat
 
 ## Status
 
-Early setup (Phase 0). Nothing runs yet.
+Phase 1 done: [`notebooks/01_first_similar_songs.ipynb`](notebooks/01_first_similar_songs.ipynb) finds similar songs among 1,000 FMA clips using CLAP embeddings (`laion/clap-htsat-unfused`). Nearest neighbours share the query's genre 50.6% of the time (random: 12.5%).
 
 ## Roadmap
 
@@ -29,7 +29,11 @@ Requires [uv](https://docs.astral.sh/uv/) and an NVIDIA GPU (CPU works, just slo
 uv sync
 uv run python scripts/check_gpu.py
 uv run python scripts/download_fma.py
+uv run python scripts/embed_fma.py      # 1,000 clips, ~3 min on a GPU
+uv run jupyter lab                      # then open notebooks/01_first_similar_songs.ipynb
 ```
+
+In VS Code you can open the notebook directly; pick the `.venv` Python as the kernel.
 
 ## Data
 
