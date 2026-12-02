@@ -3,13 +3,17 @@
 Downloads into data/raw/ and extracts into data/. Safe to re-run: finished
 downloads are skipped and interrupted ones resume where they stopped.
 
-Run with:  uv run python scripts/download_fma.py            (metadata + small)
-           uv run python scripts/download_fma.py medium     (metadata + medium)
+Run with:  uv run python scripts/download_fma.py            (metadata + small, ~8 GB)
+           uv run python scripts/download_fma.py medium     (metadata + medium, ~22 GB)
+
+fma_medium.zip is not extracted: the code reads songs straight out of the zip,
+so the 22 GB of audio is stored only once.
 
 Source and checksums: https://github.com/mdeff/fma
 """
 
 import hashlib
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -20,6 +24,8 @@ from tqdm import tqdm
 BASE_URL = "https://os.unil.cloud.switch.ch/fma/"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 RAW_DIR = DATA_DIR / "raw"
+KEEP_ZIPPED = {"fma_medium.zip"}
+SPARE = 2 * 1024**3  # leave at least 2 GB free on the disk
 
 # SHA-1 checksums published in the FMA README (some files have two published versions).
 CHECKSUMS = {
@@ -44,7 +50,14 @@ def download(name: str) -> Path:
             done = 0
         elif r.status_code != 206:
             r.raise_for_status()
-        total = done + int(r.headers.get("Content-Length", 0))
+        remaining = int(r.headers.get("Content-Length", 0))
+        free = shutil.disk_usage(RAW_DIR).free
+        if remaining + SPARE > free:
+            raise SystemExit(
+                f"{name}: needs {(remaining + SPARE) / 1024**3:.1f} GB free (download + 2 GB spare), "
+                f"but the disk only has {free / 1024**3:.1f} GB. Free some space and run again."
+            )
+        total = done + remaining
         with open(partial, "ab" if done else "wb") as f, tqdm(
             total=total, initial=done, unit="B", unit_scale=True, desc=name, mininterval=20
         ) as bar:
@@ -68,6 +81,9 @@ def verify(path: Path) -> None:
 
 
 def extract(path: Path) -> None:
+    if path.name in KEEP_ZIPPED:
+        print(f"{path.name}: kept zipped (songs are read straight from the zip)")
+        return
     folder = DATA_DIR / path.stem
     if folder.exists():
         print(f"{path.name}: already extracted to data/{path.stem}/")
@@ -84,6 +100,9 @@ def main() -> None:
         raise SystemExit("usage: download_fma.py [small|medium]")
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for name in ("fma_metadata.zip", f"fma_{size}.zip"):
+        if name not in KEEP_ZIPPED and (DATA_DIR / Path(name).stem).exists():
+            print(f"{name}: already extracted to data/{Path(name).stem}/")
+            continue
         path = download(name)
         verify(path)
         extract(path)

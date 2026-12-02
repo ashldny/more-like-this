@@ -1,11 +1,12 @@
-"""Compute embeddings for FMA small clips and save them to embeddings/.
+"""Compute embeddings for FMA clips and save them to embeddings/.
 
 Run with:  uv run python scripts/embed_fma.py                          (CLAP, 125 per genre = 1,000 clips)
            uv run python scripts/embed_fma.py --per-genre 0            (CLAP, all 8,000 clips)
            uv run python scripts/embed_fma.py --model ast --per-genre 0
            uv run python scripts/embed_fma.py --model mfcc --per-genre 0
+           uv run python scripts/embed_fma.py --subset medium --per-genre 0   (25,000 clips, read from the zip)
 
-Output: embeddings/fma_small_<model>.npz with `track_ids` and `embeddings`
+Output: embeddings/fma_<subset>_<model>.npz with `track_ids` and `embeddings`
 (one row per track, in the same order).
 """
 
@@ -18,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from tqdm import tqdm
 
-from more_like_this.data import EMBEDDINGS_DIR, embeddings_path, load_audio, load_tracks
+from more_like_this.data import EMBEDDINGS_DIR, SUBSETS, audio_file, embeddings_path, load_audio, load_tracks
 from more_like_this.embed import EMBEDDERS, get_embedder
 
 BATCH = 8  # clips per GPU batch (8 clips x 3 windows fits easily in 6 GB)
@@ -42,19 +43,20 @@ def bounded_map(pool, fn, items, ahead=AHEAD):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", choices=EMBEDDERS, default="clap")
+    parser.add_argument("--subset", choices=SUBSETS, default="small")
     parser.add_argument("--per-genre", type=int, default=125, help="clips per genre; 0 = all")
     args = parser.parse_args()
 
-    tracks = load_tracks("small")
+    tracks = load_tracks(args.subset)
     if args.per_genre:
         tracks = tracks.groupby("genre").head(args.per_genre)
     print(f"Embedding {len(tracks)} clips with {args.model}")
 
     embedder = get_embedder(args.model)
 
-    def safe_load(path):
+    def safe_load(track_id):
         try:
-            wav = load_audio(path, embedder.sample_rate)
+            wav = load_audio(audio_file(track_id, args.subset), embedder.sample_rate)
         except Exception:  # a handful of FMA files are known to be corrupt
             return None
         if len(wav) < embedder.sample_rate:  # under 1 second: unusable
@@ -66,7 +68,7 @@ def main() -> None:
     start = time.time()
     # Decode audio on CPU threads while the GPU embeds the previous batch.
     with ThreadPoolExecutor(6) as pool:
-        results = bounded_map(pool, safe_load, tracks.path)
+        results = bounded_map(pool, safe_load, tracks.index)
         batch_ids, batch_wavs = [], []
         for track_id, result in tqdm(zip(tracks.index, results), total=len(tracks), mininterval=10):
             if result is None:
@@ -86,7 +88,7 @@ def main() -> None:
             ids += batch_ids
 
     EMBEDDINGS_DIR.mkdir(exist_ok=True)
-    out = embeddings_path(args.model)
+    out = embeddings_path(args.model, args.subset)
     np.savez(out, track_ids=np.array(ids), embeddings=np.concatenate(embs), model=embedder.model_name)
     print(f"Saved {len(ids)} embeddings to {out} in {time.time() - start:.0f} s")
     if skipped:

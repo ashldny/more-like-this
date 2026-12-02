@@ -1,5 +1,8 @@
 """Loading Free Music Archive (FMA) metadata and audio."""
 
+import io
+import zipfile
+from functools import cache
 from pathlib import Path
 
 import librosa
@@ -10,10 +13,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 METADATA_DIR = DATA_DIR / "fma_metadata"
 EMBEDDINGS_DIR = PROJECT_ROOT / "embeddings"
+RAW_DIR = DATA_DIR / "raw"
+
+# Each FMA subset contains the smaller ones: medium = small + 17,000 more tracks.
+SUBSETS = ("small", "medium")
 
 
 def load_tracks(subset: str = "small") -> pd.DataFrame:
-    """One row per track in the subset, with the columns we care about.
+    """One row per track in the subset (smaller subsets included), with the columns we care about.
 
     Index is the FMA track id. Columns: title, artist, genre, license, split, path.
     `split` is FMA's official training/validation/test split, which keeps each
@@ -21,7 +28,8 @@ def load_tracks(subset: str = "small") -> pd.DataFrame:
     """
     # tracks.csv has a two-row header, e.g. ("track", "title"), ("artist", "name").
     raw = pd.read_csv(METADATA_DIR / "tracks.csv", index_col=0, header=[0, 1])
-    raw = raw[raw[("set", "subset")] == subset]
+    # tracks.csv labels each track with the *smallest* subset it belongs to.
+    raw = raw[raw[("set", "subset")].isin(SUBSETS[: SUBSETS.index(subset) + 1])]
 
     tracks = pd.DataFrame(
         {
@@ -43,14 +51,42 @@ def audio_path(track_id: int, subset: str = "small") -> Path:
     return DATA_DIR / f"fma_{subset}" / name[:3] / f"{name}.mp3"
 
 
-def load_audio(path: Path | str, sample_rate: int) -> np.ndarray:
-    """Decode an audio file to a mono float32 waveform at the given sample rate."""
-    waveform, _ = librosa.load(path, sr=sample_rate, mono=True)
+@cache
+def _zip(subset: str) -> zipfile.ZipFile:
+    return zipfile.ZipFile(RAW_DIR / f"fma_{subset}.zip")
+
+
+def audio_file(track_id: int, subset: str = "small") -> Path | io.BytesIO:
+    """Where to read a track's audio from: the unzipped folder if it exists, else straight from the zip.
+
+    FMA medium is 22 GB; reading songs out of the zip means we never need a second, unzipped copy.
+    """
+    path = audio_path(track_id, subset)
+    if path.exists():
+        return path
+    name = f"{track_id:06d}"
+    return io.BytesIO(_zip(subset).read(f"fma_{subset}/{name[:3]}/{name}.mp3"))
+
+
+def audio_bytes(track_id: int, subset: str = "small") -> bytes:
+    """The track's mp3 file contents, e.g. to play it in a notebook or send it to a browser."""
+    source = audio_file(track_id, subset)
+    return source.read_bytes() if isinstance(source, Path) else source.read()
+
+
+def load_audio(source: Path | str | io.BytesIO, sample_rate: int) -> np.ndarray:
+    """Decode an audio file (a path or an in-memory file) to a mono float32 waveform at the given sample rate."""
+    waveform, _ = librosa.load(source, sr=sample_rate, mono=True)
     return waveform.astype(np.float32)
 
 
 def embeddings_path(model: str, subset: str = "small") -> Path:
     return EMBEDDINGS_DIR / f"fma_{subset}_{model}.npz"
+
+
+def index_path(model: str, subset: str = "medium", kind: str = "flat") -> Path:
+    """Base path of a saved SongIndex; the files are <base>.faiss and <base>.ids.npz."""
+    return EMBEDDINGS_DIR / f"fma_{subset}_{model}_{kind}"
 
 
 def load_embeddings(model: str, subset: str = "small") -> tuple[np.ndarray, np.ndarray]:

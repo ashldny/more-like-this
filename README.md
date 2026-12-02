@@ -16,6 +16,10 @@ Unlike most similar-song tools, which reuse Spotify's or Last.fm's listening dat
   | CLAP (`laion/clap-htsat-unfused`) | 51.4% | 58.3% |
 
   AST's lead is small but real (bootstrap 95% interval +0.8 to +1.9 points). CLAP stays the default for now because it also understands text; microphone robustness (Phase 4) decides.
+- **Phase 3 done:** [`notebooks/03_scaling_up_with_faiss.ipynb`](notebooks/03_scaling_up_with_faiss.ipynb) moves to FMA medium (24,980 songs, 16 unbalanced genres) and a [FAISS](https://github.com/facebookresearch/faiss) search index. Findings:
+  - The bigger catalog helped the big genres (Rock and Electronic: ~58% → ~75%) and hurt the small ones, whose neighbours get crowded out by Rock and Electronic: a lesson in **class imbalance**.
+  - Exact search over 25,000 songs takes ~1 ms; HNSW (approximate) finds 99.5% of the true neighbours several times faster, which only starts to matter around a million songs. The app uses exact search.
+- **Phase 4 in progress:** a FastAPI backend ([`api.py`](src/more_like_this/api.py)): upload a song, get similar songs, with at most 2 per artist; search takes ~0.5 s.
 
 ## Roadmap
 
@@ -48,6 +52,20 @@ For notebook 02, embed all 8,000 clips with each model (~10–30 min each):
 uv run python scripts/embed_fma.py --model mfcc --per-genre 0
 uv run python scripts/embed_fma.py --model ast --per-genre 0
 uv run python scripts/embed_fma.py --model clap --per-genre 0
+```
+
+For notebook 03 and the app, download FMA medium (22 GB, kept zipped: songs are read straight from the zip), embed it (~70 min) and build the search index:
+
+```powershell
+uv run python scripts/download_fma.py medium
+uv run python scripts/embed_fma.py --subset medium --per-genre 0
+uv run python scripts/build_index.py
+```
+
+Start the API, then open http://127.0.0.1:8000/docs to upload a song and see its matches:
+
+```powershell
+uv run uvicorn more_like_this.api:app
 ```
 
 Run the tests with `uv run pytest`.
