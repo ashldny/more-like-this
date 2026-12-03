@@ -8,6 +8,8 @@
 //  - by file: the browser turns the upload into WAV (it can decode formats the server
 //    can't, like iPhone .m4a files) and the server compares it by sound with every
 //    song in the archive.
+// Vibe sliders then re-order the archive songs right here in the page, without asking
+// the server again (see GET /vibes).
 const UPLOAD_SECONDS = 60; // the server only listens to the middle minute, so send no more
 const SAMPLE_RATE = 48000;
 const RESULTS = 10;
@@ -29,6 +31,9 @@ const resultsTitle = $("results-title");
 const list = $("list");
 const backButton = $("back");
 const player = $("player");
+const vibesBox = $("vibes");
+const moreVibes = $("more-vibes");
+const vibesReset = $("vibes-reset");
 
 // ---------------------------------------------------------------------------
 // Spectrogram of an upload, in the "magma" colours (dark purple -> orange -> pale yellow)
@@ -428,6 +433,7 @@ function songsLike(song, { first = false } = {}) {
     view.query = body.song;
     view.title = `Songs like “${body.song.title}” by ${body.song.artist}`;
     view.tracks = body.results;
+    view.pool = body.pool;
     if (current === view) render(view);
     else if (!shown && body.results.length && stream === source) {
       shown = true;
@@ -527,7 +533,7 @@ async function searchAudio(wav, label) {
     const body = await getJson(`/search?k=${RESULTS}`, { method: "POST", body: form });
     const heard = body.heard?.length ? ` and heard ${joinWords(body.heard)}` : "";
     say(`Listened to ${Math.round(body.seconds_used)} seconds${heard}.`);
-    firstResults = { title: `Songs that sound like ${label}`, tracks: body.results };
+    firstResults = { title: `Songs that sound like ${label}`, tracks: body.results, pool: body.pool };
     show(firstResults);
   } catch (e) {
     say(e.message, { error: true });
@@ -535,6 +541,115 @@ async function searchAudio(wav, label) {
     setBusy(false);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Vibe sliders. The server sends, with each list, a pool of the archive songs closest to
+// your song, each with its vibe scores (how far above an average song it is, in standard
+// deviations). A slider adds strength × step × score to each song's match and re-sorts the
+// pool, so moving it is instant. Well-known songs have no audio here, so they keep their places.
+
+const VIBE_WORDS = {
+  energy: { name: "Energy", low: "Calmer", high: "More energetic" },
+  valence: { name: "Mood", low: "Sadder", high: "Happier" },
+  acousticness: { name: "Sound", low: "More electronic", high: "More acoustic" },
+  instrumentalness: { name: "Voices", low: "More singing", high: "More instrumental" },
+};
+// Shown first. Energy and acousticness partly overlap (acoustic songs tend to be calmer),
+// so the others wait behind "More sliders".
+const FIRST_VIBES = ["energy", "valence"];
+
+let vibeInfo = { vibes: [], step: 0, per_artist: 2 };
+const strengths = {}; // vibe -> -2..2
+
+function arranged(view) {
+  const active = vibeInfo.vibes.filter((v) => strengths[v]);
+  if (!active.length || !view.pool?.length) return view.tracks;
+  const nudge = (m) => vibeInfo.step * active.reduce((sum, v) => sum + strengths[v] * (m.vibes[v] ?? 0), 0);
+  const ranked = view.pool
+    .map((m) => ({ m, score: (m.score ?? m.similarity) + nudge(m) }))
+    .sort((a, b) => b.score - a.score);
+  const slots = view.tracks.filter((t) => t.kind !== "popular").length;
+  const perArtist = new Map();
+  const picked = [];
+  for (const { m } of ranked) {
+    const n = perArtist.get(m.artist) ?? 0;
+    if (n >= vibeInfo.per_artist) continue;
+    perArtist.set(m.artist, n + 1);
+    picked.push(m);
+    if (picked.length === slots) break;
+  }
+  // The archive songs take the places archive songs had, so the mix with well-known songs stays.
+  let next = 0;
+  return view.tracks.map((t) => (t.kind === "popular" ? t : picked[next++])).filter(Boolean);
+}
+
+function vibeText(words, value) {
+  if (value === 0) return "No change";
+  const side = value < 0 ? words.low : words.high;
+  return Math.abs(value) === 2 ? `Much ${side.toLowerCase()}` : side;
+}
+
+function vibeSlider(vibe) {
+  const words = VIBE_WORDS[vibe] ?? { name: vibe, low: "Less", high: "More" };
+  const row = document.createElement("div");
+  row.className = "vibe";
+  const label = document.createElement("label");
+  label.className = "vibe-name";
+  label.htmlFor = `vibe-${vibe}`;
+  label.textContent = words.name;
+  const low = span(words.low, "vibe-end low");
+  const high = span(words.high, "vibe-end high");
+  low.setAttribute("aria-hidden", "true");
+  high.setAttribute("aria-hidden", "true");
+  const range = document.createElement("input");
+  range.type = "range";
+  range.id = `vibe-${vibe}`;
+  range.min = "-2";
+  range.max = "2";
+  range.step = "1";
+  range.value = "0";
+  range.dataset.vibe = vibe;
+  const update = () => {
+    const value = Number(range.value);
+    strengths[vibe] = value;
+    range.setAttribute("aria-valuetext", vibeText(words, value));
+    low.classList.toggle("on", value < 0);
+    high.classList.toggle("on", value > 0);
+    range.classList.toggle("moved", value !== 0);
+    vibesReset.hidden = !Object.values(strengths).some(Boolean);
+  };
+  range.addEventListener("input", () => {
+    update();
+    if (current) render(current);
+  });
+  update();
+  row.append(label, low, range, high);
+  return row;
+}
+
+async function loadVibes() {
+  try {
+    vibeInfo = await getJson("/vibes");
+  } catch {
+    return; // no sliders: the lists work as before
+  }
+  const first = vibeInfo.vibes.filter((v) => FIRST_VIBES.includes(v));
+  const rest = vibeInfo.vibes.filter((v) => !FIRST_VIBES.includes(v));
+  $("vibe-sliders").replaceChildren(...first.map(vibeSlider));
+  $("more-vibe-sliders").replaceChildren(...rest.map(vibeSlider));
+  moreVibes.hidden = !rest.length;
+  if (current) render(current);
+}
+
+vibesReset.addEventListener("click", () => {
+  for (const range of vibesBox.querySelectorAll("input[type=range]")) {
+    range.value = "0";
+    range.dispatchEvent(new Event("input"));
+  }
+  vibesBox.querySelector("input[type=range]")?.focus();
+});
+
+loadVibes();
 
 // ---------------------------------------------------------------------------
 // Showing results
@@ -545,9 +660,9 @@ let current = null; // the results on screen
 async function moreLikeCatalogSong(track) {
   setBusy(true);
   try {
-    const tracks = await getJson(`/tracks/${track.track_id}/similar?k=${RESULTS}`);
+    const body = await getJson(`/tracks/${track.track_id}/similar?k=${RESULTS}`);
     show({ title: `Songs that sound like “${track.title ?? "Untitled"}” by ${track.artist ?? "an unknown artist"}`,
-           tracks }, { nested: true });
+           tracks: body.results, pool: body.pool }, { nested: true });
   } catch (e) {
     say(e.message, { error: true });
   } finally {
@@ -571,8 +686,9 @@ function show(view, { nested = false } = {}) {
 // playing while new results stream in around it.
 function render(view) {
   resultsTitle.textContent = view.title;
+  vibesBox.hidden = !(vibeInfo.vibes.length && view.pool?.length);
   view.rows ??= new Map(); // key -> { data, li }
-  const rows = view.tracks.map((t) => {
+  const rows = arranged(view).map((t) => {
     const key = t.kind === "popular" ? `popular:${plain(t.artist)}|${plain(t.title)}` : `catalog:${t.track_id}`;
     const data = JSON.stringify(t);
     let row = view.rows.get(key);

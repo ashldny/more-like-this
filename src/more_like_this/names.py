@@ -29,6 +29,7 @@ from .lastfm import LastFm
 from .metabrainz import LookupUnavailable, MetaBrainz, Song, _key, _plain
 from .service import PER_ARTIST, Match, SearchService
 from .tags import MIN_STANDOUT, display_name
+from .vibes import similarity_units
 
 SIMILAR_ARTISTS = 10  # artists to take popular songs from
 SONGS_PER_ARTIST = 2
@@ -48,6 +49,7 @@ class Update:
     song: Song  # the song that was looked up (its genres arrive with the first update after MusicBrainz answers)
     results: list = field(default_factory=list)  # Popular and Match, best first
     waiting_for: list[str] = field(default_factory=list)  # sources that haven't answered yet
+    pool: list = field(default_factory=list)  # archive candidates vibe sliders may re-sort (Match)
 
     @property
     def done(self) -> bool:
@@ -146,7 +148,7 @@ class NameSearch:
                 if "song" in waiting:  # these start once MusicBrainz has found the song
                     waiting |= {"listenbrainz", "archive"} | ({"lastfm"} if self.lastfm.enabled else set())
                 waiting = sorted(waiting - {"song"} - answers.keys(), key=SOURCES.index)
-                yield Update(song, self.merge(song, answers, k), waiting)
+                yield Update(song, self.merge(song, answers, k), waiting, self.service.pool(answers.get("archive", [])))
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
 
@@ -171,7 +173,8 @@ class NameSearch:
                     popular[key] = Popular(replace(s), found_by=[source])
                 ranking.append((key, popular[key]))
             rankings.append(ranking)
-        rankings.append([(("archive", m.track_id), m) for m in answers.get("archive", [])])
+        archive = self.service.diverse(answers.get("archive", []), k, PER_ARTIST)
+        rankings.append([(("archive", m.track_id), m) for m in archive])
 
         out, per_artist = [], {}
         for item in fuse(rankings, k * 3):
@@ -212,7 +215,11 @@ class NameSearch:
         return out[:k]
 
     def catalog(self, song: Song, k: int) -> list[Match]:
-        """Catalog songs that clearly have the song's genres, as AST hears them."""
+        """Catalog songs that clearly have the song's genres, as AST hears them, best first.
+
+        Returns every candidate, not only the top k: merge() picks the top k (at most PER_ARTIST
+        per artist), and vibe sliders re-sort the rest.
+        """
         svc = self.service
         if svc.tags is None:
             return []
@@ -224,16 +231,15 @@ class NameSearch:
         w = np.array(list(weights.values()))
         standout = svc.tags[:, cols] - svc.typical[cols]  # (songs, tags): how much more than a typical song
         score = standout @ w
-        order = np.argsort(-score)[: svc._depth(k, PER_ARTIST)]
+        order = np.argsort(-score)[: svc.depth(k, PER_ARTIST)]
         ids = np.asarray(svc.index.track_ids)[order]
         # The match bar: how strongly a song has those genres, relative to the catalog song that has
         # them most (raw tag probabilities are small, so unscaled bars would all look nearly empty).
         strength = svc.tags[:, cols] @ w
         strength = strength / strength.max()
-        matches = svc._diverse(strength[order], ids, k, PER_ARTIST)
+        matches = svc.candidates(strength[order], ids, basis="genre", score=similarity_units(score[order]))
         for m in matches:
             row = svc._row[m.track_id]
             fits = [(w[j] * standout[row, j], cols[j]) for j in range(len(cols)) if standout[row, j] >= MIN_STANDOUT]
             m.reasons = [display_name(names[c]) for _, c in sorted(fits, reverse=True)[:3]]
-            m.basis = "genre"
         return matches

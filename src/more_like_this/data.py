@@ -89,6 +89,11 @@ def index_path(model: str, subset: str = "medium", kind: str = "flat") -> Path:
     return EMBEDDINGS_DIR / f"fma_{subset}_{model}_{kind}"
 
 
+def vibes_path(model: str, subset: str = "medium") -> Path:
+    """Vibe slider directions saved by notebooks/05_vibe_sliders.ipynb."""
+    return EMBEDDINGS_DIR / f"fma_{subset}_{model}_vibes.npz"
+
+
 def load_embeddings(model: str, subset: str = "small") -> tuple[np.ndarray, np.ndarray]:
     """Saved (track_ids, embeddings) from scripts/embed_fma.py; row i belongs to track_ids[i]."""
     saved = np.load(embeddings_path(model, subset))

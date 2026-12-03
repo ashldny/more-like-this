@@ -56,6 +56,10 @@ class Match(Track):
     similarity: float  # 0-1, higher = closer (cosine similarity for sound, genre strength for genre)
     basis: Literal["sound", "genre"] = "sound"  # compared by audio, or matched to a named song's genres
     reasons: list[str] = []  # sounds shared with the query (sound), or the query's genres it has (genre)
+    # For vibe sliders (see GET /vibes): how far above the catalog average the song is on each vibe,
+    # in standard deviations, and the score a slider adds to (similarity units; None: the similarity).
+    vibes: dict[str, float] = {}
+    score: float | None = None
 
 
 class Song(BaseModel):
@@ -82,6 +86,7 @@ class NameResponse(BaseModel):
     song: Song  # the song that was looked up
     results: list[Annotated[Match | PopularMatch, Field(discriminator="kind")]]
     waiting_for: list[Literal["lastfm", "listenbrainz", "archive"]] = []  # sources still working (streaming only)
+    pool: list[Match] = []  # archive candidates for the vibe sliders: see GET /vibes
 
 
 class Link(BaseModel):
@@ -95,6 +100,25 @@ class SearchResponse(BaseModel):
     seconds_used: float
     heard: list[str] = []  # sounds that stand out in the upload
     results: list[Match]
+    pool: list[Match] = []  # candidates for the vibe sliders: see GET /vibes
+
+
+class SimilarResponse(BaseModel):
+    results: list[Match]
+    pool: list[Match] = []  # candidates for the vibe sliders: see GET /vibes
+
+
+class VibeInfo(BaseModel):
+    """How to re-sort results with vibe sliders, which the web page does itself so a slider moves instantly.
+
+    With a slider at strength s (from -2 to 2) for each vibe v, every song in a response's `pool`
+    scores  score + step * sum(s_v * vibes[v])  (score: the song's `score`, or its `similarity` when
+    that's None). Sort by that, keep at most `per_artist` songs per artist, and show as many as there
+    were archive songs in `results`, in the places they had.
+    """
+    vibes: list[str]  # empty when the catalog has no vibe scores: show no sliders
+    step: float
+    per_artist: int
 
 
 class Health(BaseModel):
@@ -125,7 +149,8 @@ def create_app(service: SearchService | None = None, lookup: MetaBrainz | None =
         return svc.track(track_id) | {"audio_url": f"/tracks/{track_id}/audio"}
 
     def match(svc: SearchService, m) -> Match:
-        return Match(**track_info(svc, m.track_id), similarity=m.similarity, basis=m.basis, reasons=m.reasons)
+        return Match(**track_info(svc, m.track_id), similarity=m.similarity, basis=m.basis, reasons=m.reasons,
+                     vibes=m.vibes, score=m.score)
 
     def popular(p: Popular) -> PopularMatch:
         return PopularMatch(mbid=p.song.mbid or None, title=p.song.title, artist=p.song.artist,
@@ -138,6 +163,7 @@ def create_app(service: SearchService | None = None, lookup: MetaBrainz | None =
                       genres=[g for g, _ in s.genres]),
             results=[popular(r) if isinstance(r, Popular) else match(svc, r) for r in u.results],
             waiting_for=u.waiting_for,
+            pool=[match(svc, m) for m in u.pool],
         )
 
     def check_song(request: Request, artist: str | None, title: str | None, mbid: str | None) -> None:
@@ -163,6 +189,12 @@ def create_app(service: SearchService | None = None, lookup: MetaBrainz | None =
         svc = get_service(request)
         return Health(songs=len(svc), model=svc.embedder.model_name)
 
+    @app.get("/vibes")
+    def vibes(request: Request) -> VibeInfo:
+        svc = get_service(request)
+        v = svc.vibes
+        return VibeInfo(vibes=v.names if v else [], step=v.step if v else 0.0, per_artist=PER_ARTIST)
+
     # Plain `def` (not `async def`): FastAPI runs these in a thread pool, so a slow
     # embedding doesn't freeze the whole server.
     @app.post("/search")
@@ -183,6 +215,7 @@ def create_app(service: SearchService | None = None, lookup: MetaBrainz | None =
             seconds_used=round(result.seconds_used, 2),
             heard=result.heard,
             results=[match(svc, m) for m in result.matches],
+            pool=[match(svc, m) for m in result.pool],
         )
 
     @app.get("/tracks/{track_id}")
@@ -194,11 +227,11 @@ def create_app(service: SearchService | None = None, lookup: MetaBrainz | None =
     @app.get("/tracks/{track_id}/similar")
     def similar(request: Request, track_id: int, k: int = Query(10, ge=1, le=50),
                 per_artist: int = Query(PER_ARTIST, ge=0, description="max results per artist; 0 = no limit"),
-                other_artists: bool = Query(False, description="leave out the song's own artist")) -> list[Match]:
+                other_artists: bool = Query(False, description="leave out the song's own artist")) -> SimilarResponse:
         svc = get_service(request)
         known(svc, track_id)
-        matches = svc.similar(track_id, k, per_artist or None, other_artists)
-        return [match(svc, m) for m in matches]
+        found = svc.similar(track_id, k, per_artist or None, other_artists)
+        return SimilarResponse(results=[match(svc, m) for m in found.matches], pool=[match(svc, m) for m in found.pool])
 
     @app.get("/tracks/{track_id}/audio", response_class=Response,
              responses={200: {"content": {"audio/mpeg": {}}}})

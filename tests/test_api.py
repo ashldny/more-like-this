@@ -134,7 +134,7 @@ def test_track_details_and_missing_licence(setup):
 
 def test_similar_leaves_out_the_song_itself(setup):
     client, _ = setup
-    results = client.get("/tracks/104/similar", params={"k": 3}).json()
+    results = client.get("/tracks/104/similar", params={"k": 3}).json()["results"]
     assert len(results) == 3 and 104 not in [m["track_id"] for m in results]
 
 
@@ -173,7 +173,7 @@ def test_similar_can_leave_out_the_songs_own_artist(setup):
     client, _ = setup
     own = client.get("/tracks/104").json()["artist"]
     for per_artist in (0, 1):
-        results = client.get("/tracks/104/similar", params={"k": 10, "other_artists": True, "per_artist": per_artist}).json()
+        results = client.get("/tracks/104/similar", params={"k": 10, "other_artists": True, "per_artist": per_artist}).json()["results"]
         assert own not in artists(results)
 
 
@@ -225,5 +225,5 @@ def test_search_says_what_it_heard_and_why_each_song_matches(tagging):
 def test_similar_and_track_details_include_sounds(tagging):
     client, service = tagging
     assert client.get("/tracks/104").json()["sounds"] == service.heard_in(104)
-    results = client.get("/tracks/104/similar").json()
+    results = client.get("/tracks/104/similar").json()["results"]
     assert any(m["reasons"] for m in results)

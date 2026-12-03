@@ -322,6 +322,124 @@ h1 {
   margin-bottom: 0.75rem;
 }
 
+/* Vibe sliders: nudge the archive songs calmer or livelier, sadder or happier. */
+.vibes {
+  margin: 0 0 1.5rem;
+  padding: 0.9rem 0 1rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.vibes legend {
+  float: left; /* lets the legend sit inside the box like a heading */
+  width: 100%;
+  padding: 0;
+  font: 700 var(--step-1) / 1.2 var(--display);
+}
+
+.vibes-note {
+  clear: both;
+  margin: 0.15rem 0 0.6rem;
+  max-width: 34rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.vibe {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 8.5rem) minmax(7rem, 1fr) minmax(0, 8.5rem);
+  align-items: center;
+  column-gap: 0.75rem;
+  padding-block: 0.25rem;
+}
+
+.vibe-name {
+  font-weight: 600;
+}
+
+.vibe-end {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.vibe-end.low {
+  text-align: right;
+}
+
+/* The side a slider has been moved to. */
+.vibe-end.on {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+/* A slider that goes both ways from the middle: a plain track with a notch at "no change",
+   instead of the browser's fill from the left, which would make the middle look half-way up. */
+.vibe input[type="range"] {
+  --track: linear-gradient(var(--ink-soft), var(--ink-soft)) center / 2px 100% no-repeat, var(--rule);
+  width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.vibe input[type="range"]::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 1px;
+  background: var(--track);
+}
+
+.vibe input[type="range"]::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 1px;
+  background: var(--track);
+}
+
+.vibe input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: -0.3rem; /* centre it on the 0.5rem track */
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.vibe input[type="range"]::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.vibe input[type="range"].moved::-webkit-slider-thumb {
+  background: var(--accent);
+}
+
+.vibe input[type="range"].moved::-moz-range-thumb {
+  background: var(--accent);
+}
+
+.more-vibes summary {
+  width: max-content;
+  margin-top: 0.35rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more-vibes[open] summary {
+  margin-bottom: 0.25rem;
+}
+
+.vibes-reset {
+  margin-top: 0.6rem;
+  font-size: var(--step--1);
+}
+
 .tracks {
   list-style: none;
   margin: 0;
@@ -497,6 +615,33 @@ footer p {
   .more {
     justify-self: start;
     margin-top: 0.35rem;
+  }
+
+  .vibe {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "name  name"
+      "range range"
+      "low   high";
+    padding-block: 0.4rem;
+  }
+
+  .vibe-name {
+    grid-area: name;
+  }
+
+  .vibe input[type="range"] {
+    grid-area: range;
+  }
+
+  .vibe-end.low {
+    grid-area: low;
+    text-align: left;
+  }
+
+  .vibe-end.high {
+    grid-area: high;
+    text-align: right;
   }
 }
 

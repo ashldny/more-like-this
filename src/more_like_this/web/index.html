@@ -50,6 +50,17 @@
     <section id="results" class="results" hidden>
       <button id="back" class="text-button back" type="button" hidden>Back to the first results</button>
       <h2 id="results-title" tabindex="-1"></h2>
+      <fieldset id="vibes" class="vibes" hidden>
+        <legend>Change the feel</legend>
+        <p class="vibes-note">Re-orders the Free Music Archive songs, choosing from the 200 that sound closest.
+          Well-known songs stay where they are.</p>
+        <div id="vibe-sliders"></div>
+        <details id="more-vibes" class="more-vibes" hidden>
+          <summary>More sliders</summary>
+          <div id="more-vibe-sliders"></div>
+        </details>
+        <button id="vibes-reset" class="text-button vibes-reset" type="button" hidden>Reset the sliders</button>
+      </fieldset>
       <ol id="list" class="tracks"></ol>
     </section>
   </main>
