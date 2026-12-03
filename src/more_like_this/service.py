@@ -12,7 +12,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from .data import SUBSETS, audio_bytes, index_path, load_audio, load_embeddings, load_tracks, vibes_path
+from .data import SUBSETS, audio_bytes, index_path, load_audio, load_embeddings, load_links, load_tracks, vibes_path
 from .embed import get_embedder
 from .index import SongIndex
 from .tags import heard, shared
@@ -107,7 +107,9 @@ class SearchService:
         embeddings = embeddings[order]
         path = vibes_path(model, subset)  # made by notebooks/05_vibe_sliders.ipynb
         vibes = Vibes.load(path, index.prepare(embeddings)) if path.exists() else None
-        return cls(index, load_tracks(subset), get_embedder(model), audio=lambda tid: audio_bytes(tid, subset),
+        tracks = load_tracks(subset)
+        tracks["page_url"] = load_links(subset).reindex(tracks.index)  # the song on freemusicarchive.org
+        return cls(index, tracks, get_embedder(model), audio=lambda tid: audio_bytes(tid, subset),
                    embeddings=embeddings, vibes=vibes)
 
     def __len__(self) -> int:
@@ -119,8 +121,9 @@ class SearchService:
     def track(self, track_id: int) -> dict:
         row = self.tracks.loc[track_id]
         info = {"track_id": int(track_id)}
-        for field in ("title", "artist", "genre", "license"):
-            info[field] = None if pd.isna(row[field]) else str(row[field])
+        for field in ("title", "artist", "genre", "license", "page_url"):
+            value = row.get(field)
+            info[field] = None if value is None or pd.isna(value) else str(value)
         return info
 
     def audio(self, track_id: int) -> bytes:

@@ -128,7 +128,7 @@ def test_track_details_and_missing_licence(setup):
     client, _ = setup
     assert client.get("/tracks/101").json() == {
         "track_id": 101, "title": "Song 101", "artist": "Artist 1", "genre": "Rock",
-        "license": "CC BY", "audio_url": "/tracks/101/audio", "sounds": []}
+        "license": "CC BY", "audio_url": "/tracks/101/audio", "page_url": None, "sounds": []}
     assert client.get("/tracks/100").json()["license"] is None
 
 

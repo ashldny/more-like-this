@@ -48,6 +48,9 @@ class Track(BaseModel):
     genre: str | None
     license: str | None  # Creative Commons licence: credit the artist when playing a song
     audio_url: str
+    # The song's page on freemusicarchive.org, where it plays in full; its artist's page when the
+    # song's own page is gone; None when neither is (see scripts/check_fma_links.py).
+    page_url: str | None = None
     sounds: list[str] = []  # sounds that stand out in this song, e.g. ["acoustic guitar", "sad music"]
 
 

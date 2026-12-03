@@ -774,7 +774,7 @@ function catalogRow(track, query) {
   match.append(document.createElement("i"));
   const licence = span(shortLicence(track.license));
   if (track.license) licence.title = track.license;
-  about.append(span("Free Music Archive", "source"), span(track.genre ?? "", "genre"), match, licence);
+  about.append(fmaLink(track), span(track.genre ?? "", "genre"), match, licence);
 
   const why = document.createElement("p");
   why.className = "why";
@@ -786,6 +786,18 @@ function catalogRow(track, query) {
 
   li.append(play, nameCell(title, artist), about, why, moreButton(title, () => moreLikeCatalogSong(track)));
   return li;
+}
+
+// Where an archive song lives: its page on freemusicarchive.org, which plays the whole song and
+// credits the artist. If the song's own page is gone, the artist's page; if that's gone too, just the name.
+function fmaLink(track) {
+  if (!track.page_url) return span("Free Music Archive", "source");
+  const artistPage = /\/music\/[^/]+\/?$/.test(track.page_url);
+  const a = link("Free Music Archive", track.page_url, artistPage
+    ? `${track.artist ?? "The artist"} on the Free Music Archive (opens a new tab)`
+    : `“${track.title ?? "Untitled"}” on the Free Music Archive (opens a new tab)`);
+  a.className = "source";
+  return a;
 }
 
 // A well-known song found through listening data: a 30-second Apple Music preview plays here,

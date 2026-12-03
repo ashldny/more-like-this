@@ -26,6 +26,7 @@ Results mix two kinds of songs. **Well-known songs** come from what people liste
   - **Ideas borrowed from [ilovethattrack.app](https://ilovethattrack.app):** suggestions while you type, from the free iTunes Search API, asked by the browser directly (it also fixes searches MusicBrainz got wrong: "karma police" now finds Radiohead first). Pasted Spotify, YouTube and Apple Music links, read through each site's public link preview ([`links.py`](src/more_like_this/links.py)); only the song's name is read, and only those sites are asked. Song-level "people who play this also play" from Last.fm ([`lastfm.py`](src/more_like_this/lastfm.py), needs a free API key). Results stream in as each source answers (server-sent events on `/songs/like/stream`): archive songs show up after about 2 seconds, ListenBrainz's after 4 to 15. Well-known songs play a 30-second Apple Music preview in the page.
   - **Vibe sliders, the study:** [`notebooks/05_vibe_sliders.ipynb`](notebooks/05_vibe_sliders.ipynb). AST's mood tags are rare and move together ("happy" and "sad" rise together), so they make weak sliders. Instead a *linear probe* learns each vibe from the embeddings, using the Echo Nest scores that come with FMA (energy, valence, acousticness, instrumentalness) as teacher and judge, split by artist. Spearman correlation with Echo Nest on unseen artists, probe vs hand-picked tags: energy 0.85 vs 0.75, valence 0.64 vs 0.45, acousticness 0.80 vs 0.34, instrumentalness 0.54 vs 0.33. A probe is a direction in embedding space, so "similarity + strength × vibe" is the same as searching from the song moved along it: re-ranking and steering are one idea. Plan for the app: sliders from −2 to +2, a step worth 0.05 of similarity, re-ranking the 200 most similar songs. At ±2 that moves Echo Nest's scores by about 0.15 (on 0 to 1) while results stay in the song's genre about as often as before. The notebook saves the directions to `embeddings/fma_medium_ast_vibes.npz`.
   - **Vibe sliders, in the app** ([`vibes.py`](src/more_like_this/vibes.py)): energy and mood sliders above the results, with sound (acoustic or electronic) and voices (singing or instrumental) behind "More sliders", since energy and acousticness overlap. Every response carries a `pool` of the 200 archive songs closest to the query, each with its vibe scores, so the page re-sorts them itself and a slider moves instantly, without asking the server again (`GET /vibes` describes the sum). Well-known songs have no audio here, so they keep their places; for a song picked by name, its archive songs (matched by genre) are put on the same scale as similarities before the sliders add to them. `/tracks/{id}/similar` now answers `{results, pool}` instead of a plain list.
+  - **Links instead of stored audio:** well-known songs link to Spotify, YouTube and Apple Music searches; archive songs link to their own page on freemusicarchive.org (`page_url`, checked by [`scripts/check_fma_links.py`](scripts/check_fma_links.py)), so an online version won't need to host the 24 GB of clips.
 
 ## Roadmap
 
@@ -69,6 +70,12 @@ uv run python scripts/build_index.py --model ast
 ```
 
 For the vibe sliders, run [`notebooks/05_vibe_sliders.ipynb`](notebooks/05_vibe_sliders.ipynb) once (a minute or two): it saves `embeddings/fma_medium_ast_vibes.npz`. Without that file the app works, without sliders.
+
+Each archive song links to its page on freemusicarchive.org, where it plays in full and credits the artist. The dataset's links are from 2017 and about 1 in 8 has since gone (35 of 40 checked by hand still worked). Check them all once (under an hour: it reads FMA's sitemap and only opens the pages the sitemap doesn't list); songs whose page is gone then link to their artist's page, or to nothing:
+
+```powershell
+uv run python scripts/check_fma_links.py
+```
 
 Start the app, then open http://127.0.0.1:8000 (or http://127.0.0.1:8000/docs for the raw API):
 

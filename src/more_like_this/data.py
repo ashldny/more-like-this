@@ -45,6 +45,26 @@ def load_tracks(subset: str = "small") -> pd.DataFrame:
     return tracks
 
 
+def links_path(subset: str = "medium") -> Path:
+    """Each song's checked page link, saved by scripts/check_fma_links.py."""
+    return DATA_DIR / f"fma_{subset}_links.csv"
+
+
+def load_links(subset: str = "medium") -> pd.Series:
+    """The page to send listeners to for each song on freemusicarchive.org (track_id -> URL, or missing).
+
+    After scripts/check_fma_links.py has run: the song's own page if it still exists, else its
+    artist's page, else None. Before that: every song's page as listed in 2017, unchecked.
+    """
+    path = links_path(subset)
+    if path.exists():
+        links = pd.read_csv(path, index_col="track_id", keep_default_na=False).url
+    else:
+        raw = pd.read_csv(METADATA_DIR / "raw_tracks.csv", usecols=["track_id", "track_url"], index_col="track_id")
+        links = raw.track_url.fillna("").str.replace(r"^http://", "https://", regex=True)
+    return links.mask(links == "")  # no link: missing (NaN)
+
+
 def audio_path(track_id: int, subset: str = "small") -> Path:
     """FMA stores track 2 as fma_small/000/000002.mp3."""
     name = f"{track_id:06d}"
