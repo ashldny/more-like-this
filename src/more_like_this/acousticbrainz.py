@@ -185,10 +185,10 @@ class AcousticBrainz:
         raise LookupUnavailable("AcousticBrainz didn't answer.") from error
 
 
-# Four vibes, which the ranker learns from: the ones notebooks/05_vibe_sliders.ipynb finds in AST
-# embeddings. Each is a weighted sum of the standardized features, learned by
-# scripts/learn_acousticbrainz_vibes.py to agree with AST's vibes on songs measured both ways, and
-# kept in acousticbrainz_scale.json.
+# Four vibes, which the ranker learns from: the ones the old sound model (AST) found in audio. Each is
+# a weighted sum of the standardized features, learned once to agree with AST's vibes on songs measured
+# both ways, and kept in acousticbrainz_scale.json. The sound model and the script that learned them
+# (scripts/learn_acousticbrainz_vibes.py) were removed on 2026-12-13; both are in git history (e55e3bd).
 VIBE_NAMES = ["energy", "valence", "acousticness", "instrumentalness"]
 
 
@@ -204,7 +204,7 @@ SCALE_FILE = Path(__file__).parent / "acousticbrainz_scale.json"
 
 @dataclass
 class Scale:
-    """What's typical, made by scripts/learn_acousticbrainz_vibes.py from the songs name search
+    """What's typical, made once (see VIBE_NAMES) from the songs name search
     suggested on the test sets: each feature's average and spread, and each vibe's weights and
     the average and spread of its raw score."""
     mean: np.ndarray
@@ -230,7 +230,7 @@ class Scale:
     def load(cls, path: Path = SCALE_FILE) -> "Scale":
         d = json.loads(path.read_text(encoding="utf-8"))
         if d["features"] != FEATURES:
-            raise ValueError(f"{path} was made for other features: run scripts/learn_acousticbrainz_vibes.py again")
+            raise ValueError(f"{path} was made for other features: remake it (scripts/learn_acousticbrainz_vibes.py, in git history)")
         return cls(np.array(d["mean"]), np.array(d["std"]), {v: np.array(w) for v, w in d["vibe_weights"].items()},
                    d["vibe_mean"], d["vibe_std"])
 

@@ -29,7 +29,7 @@ class LinkError(ValueError):
 YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
 # Words YouTube titles add around the song name: "Jolene (Official Audio)", "Song [HD]".
 _VIDEO_NOISE = re.compile(r"\s*[\(\[][^\)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|hq|4k|remaster(ed)?|"
-                          r"live|mv|m/v)\b[^\)\]]*[\)\]]", re.I)
+                          r"live|mv|m/v)\b[^\)\]]*[\)\]]", re.IGNORECASE)
 
 
 def youtube_title(video_title: str, channel: str) -> tuple[str | None, str]:

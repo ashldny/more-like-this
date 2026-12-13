@@ -1,6 +1,6 @@
 import pytest
 
-from more_like_this.genres import AUDIOSET_GENRES, tag_weights, to_audioset
+from more_like_this.genres import tag_weights, to_audioset
 
 
 @pytest.mark.parametrize("genre, tags", [
@@ -38,12 +38,3 @@ def test_weights_add_up_to_one_and_are_shared_between_tags():
 def test_no_known_genres_gives_no_weights():
     assert tag_weights([]) == {} and tag_weights([("cowboy poetry", 2)]) == {}
 
-
-def test_every_tag_is_one_ast_can_hear():
-    transformers = pytest.importorskip("transformers")
-    from more_like_this.embed import AST_MODEL
-    try:
-        labels = set(transformers.AutoConfig.from_pretrained(AST_MODEL).id2label.values())
-    except OSError:
-        pytest.skip("AST's config isn't downloaded")
-    assert set(AUDIOSET_GENRES) <= labels

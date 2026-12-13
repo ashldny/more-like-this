@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Name a song, get well-known songs its listeners also play."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-# What the website needs. The sound model and the notebooks' tools are in the "research" group below.
+# What the website needs. The scripts' and notebooks' extra tools are in the "research" group below.
 dependencies = [
     "fastapi>=0.165.0",
     "httpx[http2]>=0.29.0",
@@ -19,30 +19,15 @@ dependencies = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# PyTorch's GPU (CUDA) builds live on PyTorch's own package index, not PyPI.
-[[tool.uv.index]]
-name = "pytorch-cu128"
-url = "https://download.pytorch.org/whl/cu128"
-explicit = true
-
-[tool.uv.sources]
-torch = { index = "pytorch-cu128" }
-
 # `uv sync` installs everything; a server only needs `uv sync --no-default-groups`.
 [tool.uv]
 default-groups = ["dev", "research"]
 
 [dependency-groups]
 research = [
-    "faiss-cpu>=1.16.0",
-    "librosa>=1.0.1",
     "matplotlib>=3.11.2",
     "pandas>=3.1.2",
-    "requests>=2.34.2",
-    "soundfile>=0.14.0",
-    "torch>=2.11.0",
     "tqdm>=4.70.1",
-    "transformers>=5.25.0",
     "zstandard>=0.26.0",
 ]
 dev = [

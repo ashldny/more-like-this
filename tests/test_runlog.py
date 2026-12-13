@@ -2,7 +2,16 @@
 
 import json
 
-from more_like_this.runlog import args_of, code_version, flatten, interval, log_run, read_runs, rounded, runs_path
+from more_like_this.runlog import (
+    args_of,
+    code_version,
+    flatten,
+    interval,
+    log_run,
+    read_runs,
+    rounded,
+    runs_path,
+)
 
 
 def test_runs_are_appended_and_read_back(tmp_path, monkeypatch):

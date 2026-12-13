@@ -3,7 +3,7 @@
 Run with:  uv run python scripts/rerank_by_acousticbrainz.py
            uv run python scripts/rerank_by_acousticbrainz.py --sets off-style      (one test set)
 
-Like scripts/test_sound_rerank.py, which used the AST model on iTunes previews, but with
+Like the earlier test with the AST sound model on iTunes previews (removed with the sound model), but with
 AcousticBrainz's measurements (acousticbrainz.py): no audio, and up to 25 songs per request,
 so it could run live. For each test song it takes the candidates the page's lists offer
 (similar songs, own style, similar artists; up to --pool of them, in the page's order) and
@@ -18,7 +18,7 @@ in a few feature spaces (FEATURE_SETS). Each feature is standardized over every 
 in the run (z-scores), and songs are compared by cosine similarity. Measured like
 scripts/evaluate_names.py: genre overlap with the test song (hand-labelled genres for the
 off-style set). Writes eval/report_acousticbrainz.md and eval/acousticbrainz.json, and keeps
-every measurement in eval/cache/acousticbrainz.pickle for scripts/learn_acousticbrainz_vibes.py.
+every measurement in eval/cache/acousticbrainz.pickle.
 """
 
 import argparse

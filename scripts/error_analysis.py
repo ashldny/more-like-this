@@ -19,7 +19,14 @@ import argparse
 from collections import defaultdict
 from pathlib import Path
 
-from more_like_this.feedback import by_place, explored, implicit_rows, interleaving, outcomes, search_ratings
+from more_like_this.feedback import (
+    by_place,
+    explored,
+    implicit_rows,
+    interleaving,
+    outcomes,
+    search_ratings,
+)
 from more_like_this.ranking import (
     Logistic,
     first_ratings,

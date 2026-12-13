@@ -1,13 +1,12 @@
 """Answers saved on disk between runs (no network)."""
 
-import httpx
 import pytest
-
-from more_like_this.metabrainz import LookupUnavailable, MetaBrainz
-from more_like_this.names import NameSearch
-from more_like_this.saved import DAY, FRESH_DAYS, KEEP_DAYS, SavedAnswers
 from test_metabrainz import FakeServer, client
 from test_names import FakeLastFm, FakeLookup
+
+from more_like_this.metabrainz import LookupUnavailable
+from more_like_this.names import NameSearch
+from more_like_this.saved import DAY, FRESH_DAYS, KEEP_DAYS, SavedAnswers
 
 
 def test_a_restarted_app_doesnt_ask_again(tmp_path):

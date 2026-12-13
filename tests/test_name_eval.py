@@ -1,7 +1,14 @@
 """Measuring search by name (name_eval.py)."""
 
-from more_like_this.name_eval import DiskCache, cache_lookups, evaluate_query, genre_overlap, summarize
 from test_names import MBID, SESSION_SONGS, FakeLastFm, FakeLookup, names
+
+from more_like_this.name_eval import (
+    DiskCache,
+    cache_lookups,
+    evaluate_query,
+    genre_overlap,
+    summarize,
+)
 
 
 def test_genre_overlap_is_the_shared_part_of_two_mixes():

@@ -4,8 +4,21 @@ import random
 
 from more_like_this.metabrainz import Song
 from more_like_this.ranking import (
-    agreement, by_song, cluster_bootstrap, cross_validate, feature_names, features, matrix, models, page_order,
-    random_measures, round_measures, rounds_of, song_key, split_of)
+    agreement,
+    by_song,
+    cluster_bootstrap,
+    cross_validate,
+    feature_names,
+    features,
+    matrix,
+    models,
+    page_order,
+    random_measures,
+    round_measures,
+    rounds_of,
+    song_key,
+    split_of,
+)
 from more_like_this.ratings import Candidate, RatingStore
 
 

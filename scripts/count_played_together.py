@@ -34,7 +34,15 @@ import numpy as np
 import zstandard
 
 from more_like_this import envfile
-from more_like_this.listens import OTHER, add_up, clean, key_hash, pair_users, song_key, song_users
+from more_like_this.listens import (
+    OTHER,
+    add_up,
+    clean,
+    key_hash,
+    pair_users,
+    song_key,
+    song_users,
+)
 from more_like_this.metabrainz import DEFAULT_USER_AGENT
 from more_like_this.paths import DATA_DIR, PROJECT_ROOT
 
@@ -194,7 +202,7 @@ def count_day(url: str) -> dict:
     codes, counts = add_up([codes, *(w[0] for w in waiting)], [counts, *(w[1] for w in waiting)])
     path = day_file(url)
     part = path.with_suffix(".part.npz")
-    people = int(len(np.unique(plays.user)))
+    people = len(np.unique(plays.user))
     facts = {"listens": total, "kept": len(plays.song), "counted": int((plays.song >= 0).sum()), "people": people}
     np.savez(part, codes=codes, counts=counts.astype(np.int32), users=song_users(plays, n), n_songs=n, **facts)
     part.replace(path)
