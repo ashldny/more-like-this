@@ -1,0 +1,398 @@
+/* The song map (map.html): the site's type on a night sky. Loaded after style.css. */
+
+.map-page {
+  --paper: #07050d;
+  --ground: #16111f;
+  --ink: #f1edf7;
+  --ink-soft: #aba2b8;
+  --rule: #342b42;
+  --accent: #e662a8;
+  --accent-deep: #f390c3;
+  --glass: rgb(16 12 25 / 0.82);
+
+  color-scheme: dark;
+  display: block;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#sky:active { cursor: grabbing; }
+#sky.over { cursor: pointer; }
+
+/* Corners: what this is, finding a song, the genres ----------------------- */
+
+.map-head {
+  position: fixed;
+  top: 1.5rem;
+  left: 1.75rem;
+  max-width: 19rem;
+  pointer-events: none;
+}
+
+.map-head a { pointer-events: auto; }
+
+.home {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  text-decoration-color: var(--rule);
+}
+
+.home:hover { color: var(--ink); }
+
+.map-head h1 {
+  margin: 0.35rem 0 0;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  line-height: 0.9;
+  max-width: none;
+}
+
+.map-intro {
+  margin: 0.7rem 0 0;
+  text-wrap: pretty;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.seek {
+  position: fixed;
+  z-index: 3;
+  top: 1.5rem;
+  right: 1.75rem;
+  width: 20rem;
+}
+
+.seek input {
+  width: 100%;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--glass);
+  color: var(--ink);
+  font: 400 1rem / 1.4 var(--text);
+}
+
+.seek input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.hits {
+  margin: 0.35rem 0 0;
+  padding: 0.3rem;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #100c19;
+}
+
+.hits li {
+  padding: 0.35rem 0.6rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.hits li[aria-selected="true"] { background: var(--rule); }
+
+.hits .none {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.hits span,
+.near span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hits span:first-child,
+.near .title {
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.hits span + span,
+.near .artist {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+.legend {
+  position: fixed;
+  left: 1.2rem;
+  bottom: 1.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 2.4rem);
+}
+
+.legend button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-soft);
+  font: 500 var(--step--1) / 1.3 var(--text);
+  cursor: pointer;
+}
+
+.legend button:hover,
+.legend button[aria-pressed="true"] { color: var(--ink); }
+.legend button[aria-pressed="true"] { background: var(--rule); }
+
+.legend i,
+.near i {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* In the sky: genre names, and the song under the mouse -------------------- */
+
+.labels {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.labels button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 1.25rem / 1 var(--display);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #07050d, 0 0 6px #07050d, 0 0 14px #07050d;
+  pointer-events: none;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.labels button.on {
+  opacity: 0.95;
+  pointer-events: auto;
+}
+
+.labels.hushed button {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tip {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  max-width: 18rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--glass);
+  font-size: var(--step--1);
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.tip span { display: block; }
+.tip .title { font-weight: 600; }
+.tip .artist { color: var(--ink-soft); }
+
+/* The picked song and its closest matches ---------------------------------- */
+
+.panel {
+  position: fixed;
+  z-index: 2;
+  top: 5rem;
+  right: 1.75rem;
+  width: 20rem;
+  max-height: calc(100dvh - 9.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  padding: 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+}
+
+.picked {
+  display: grid;
+  grid-template-columns: auto [song] minmax(0, 1fr);
+  column-gap: 0.9rem;
+  align-items: center;
+}
+
+.picked .play {
+  --size: 5rem;
+  --badge: 2rem;
+  grid-area: auto;
+}
+
+/* Light on dark here, and it stays so while playing: the ring shows what's going on. */
+.picked .play .badge,
+.picked .play:hover .badge,
+.picked:is(.playing, .paused) .play .badge {
+  background: var(--ink);
+  color: #100c19;
+}
+
+.picked:is(.playing, .paused) .badge::after {
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), var(--rule) 0);
+}
+
+.picked h2 {
+  margin: 0;
+  font: 700 1.6rem / 1.02 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.picked h2:focus { outline: none; }
+
+.picked p {
+  margin: 0.2rem 0 0;
+  color: var(--ink-soft);
+  line-height: 1.3;
+}
+
+.picked .row-problem {
+  grid-column: 1 / -1;
+  color: var(--accent-deep);
+}
+
+.picked-about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.9rem 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.picked-about .sites { margin-right: -0.35rem; }
+
+.panel h3 {
+  margin: 1.1rem 0 0.3rem;
+  font: 600 var(--step--1) / 1.4 var(--text);
+}
+
+.near {
+  margin: 0 -0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.near button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.near button:hover,
+.near button:focus-visible { background: var(--rule); }
+
+.close {
+  margin-top: 0.8rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: 600 var(--step--1) / 1.3 var(--text);
+  cursor: pointer;
+}
+
+.close:hover { border-color: var(--ink-soft); }
+
+/* Small screens ------------------------------------------------------------ */
+
+@media (max-width: 54rem) {
+  .map-head {
+    top: 1rem;
+    left: 1.1rem;
+    right: 1.1rem;
+    max-width: none;
+  }
+
+  .map-head h1 { font-size: 2.5rem; }
+  .map-intro { margin-top: 0.4rem; }
+
+  .seek {
+    top: auto;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    display: flex;
+    flex-direction: column-reverse;
+    width: auto;
+  }
+
+  .hits { margin: 0 0 0.35rem; }
+
+  .legend {
+    right: 0;
+    bottom: 4.4rem;
+    left: 0.5rem;
+    flex-wrap: nowrap;
+    max-width: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .legend button { flex: none; }
+  .labels button { font-size: 1.05rem; }
+
+  .panel {
+    z-index: 4;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 46dvh;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .legend i,
+  .near i { forced-color-adjust: none; }
+}

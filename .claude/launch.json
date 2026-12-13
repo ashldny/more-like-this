@@ -4,7 +4,13 @@
     {
       "name": "api",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "uvicorn", "more_like_this.api:app", "--port", "8000"],
+      "runtimeArgs": [
+        "run",
+        "uvicorn",
+        "more_like_this.api:app",
+        "--port",
+        "8000"
+      ],
       "port": 8000,
       "url": "http://127.0.0.1:8000"
     }

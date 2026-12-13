@@ -5,7 +5,8 @@
   --rule: #d3ccdc;
   --accent: #b5367a;
   --accent-deep: #8f2560;
-  --night: #000004; /* the darkest magma colour, so the strip and its drawing match */
+  --yes: #2b7a4b;
+  --no: #a5484a;
 
   --display: "Big Shoulders Display", "Arial Narrow", sans-serif-condensed, sans-serif;
   --text: "Schibsted Grotesk", system-ui, sans-serif;
@@ -16,7 +17,9 @@
   --step-2: 2.25rem;
   --step-3: clamp(4rem, 15vw, 9.5rem);
 
-  --column: 46rem;
+  --ground: var(--paper); /* what's behind a cover, for the gap round its play sign */
+
+  --column: 48rem;
 }
 
 *,
@@ -157,12 +160,19 @@ h1 {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.suggestion img {
+.suggestion img,
+.suggestion .no-art {
   grid-area: art;
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 2px;
   background: var(--rule);
+}
+
+.suggestion-looking {
+  padding: 0.6rem 0.75rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
 }
 
 .suggestion-title {
@@ -280,18 +290,6 @@ h1 {
   cursor: default;
 }
 
-.scope {
-  margin: 1.5rem 0 0;
-}
-
-#spectrogram {
-  display: block;
-  width: 100%;
-  height: 11rem;
-  background: var(--night);
-  border-radius: 4px;
-}
-
 .status {
   margin: 0.75rem 0 0;
   min-height: 1.5em;
@@ -306,275 +304,704 @@ h1 {
 /* Results ---------------------------------------------------------------- */
 
 .results {
+  scroll-margin-top: 1.5rem;
   margin-top: clamp(2.5rem, 6vw, 4rem);
 }
 
-.results h2 {
-  margin: 0 0 1.25rem;
-  font: 700 var(--step-2) / 1 var(--display);
+/* The song the others are compared with heads the results: its cover is the one large picture. */
+.lead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1.75rem;
+  margin-bottom: 2rem;
+}
+
+.lead-play:empty {
+  display: none;
+}
+
+.lead-play:empty + .lead-text {
+  grid-column: 1 / -1;
+}
+
+.lead .cover {
+  --size: 10rem;
+  --badge: 3.25rem;
+}
+
+/* Its title is the one loud thing here. The artist comes second, and the rest is quiet. */
+.lead h2 {
+  margin: 0;
+  font: inherit;
+}
+
+.lead h2 > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.lead-kind {
+  color: var(--ink-soft);
+}
+
+.lead-title {
+  margin-top: 0.15rem;
+  font: 800 clamp(2.25rem, 7vw, 3.25rem) / 0.98 var(--display);
+  text-wrap: balance;
+}
+
+.lead-artist {
+  margin-top: 0.4rem;
+  font-size: var(--step-1);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.lead-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.1rem;
+  margin-top: 0.6rem;
+}
+
+.lead .row-problem {
+  grid-column: 1 / -1;
+  margin-top: 1rem;
 }
 
 .results h2:focus {
   outline: none;
 }
 
+/* Under the heading: the song as MusicBrainz knows it. */
+.results-about {
+  margin: 0.35rem 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+/* Reddit's sign, one more in the row of sites (its name shows when pointed at). */
+.results-elsewhere {
+  display: flex;
+  margin: 0;
+}
+
+.results-note {
+  margin: 0 0 1.25rem;
+  color: var(--ink-soft);
+}
+
+.results-note.error {
+  color: var(--accent-deep);
+  font-weight: 500;
+}
+
+/* Rows on their way: grey shapes where the cover, name and reason will be. */
+.ghost {
+  display: block;
+  background: var(--rule);
+  border-radius: 3px;
+  animation: ghost 1.4s ease-in-out infinite alternate;
+}
+
+.ghost-play {
+  grid-area: play;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 4px;
+}
+
+.ghost-name {
+  width: min(14rem, 70%);
+  height: 1rem;
+}
+
+.ghost-about {
+  width: min(20rem, 90%);
+  height: 0.7rem;
+  margin-top: 0.6rem;
+}
+
+.track.placeholder:nth-child(2) .ghost { animation-delay: 0.15s; }
+.track.placeholder:nth-child(3) .ghost { animation-delay: 0.3s; }
+.track.placeholder:nth-child(4) .ghost { animation-delay: 0.45s; }
+.track.placeholder:nth-child(5) .ghost { animation-delay: 0.6s; }
+
+@keyframes ghost {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+
+/* A song that couldn't be played says so in its own row. */
+.row-problem {
+  grid-column: song / -1;
+  margin: 0.3rem 0 0;
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--accent-deep);
+}
+
 .back {
   margin-bottom: 0.75rem;
 }
 
-/* Vibe sliders: nudge the archive songs calmer or livelier, sadder or happier. */
-.vibes {
-  margin: 0 0 1.5rem;
-  padding: 0.9rem 0 1rem;
-  border: 0;
-  border-top: 1px solid var(--rule);
-}
-
-.vibes legend {
-  float: left; /* lets the legend sit inside the box like a heading */
-  width: 100%;
-  padding: 0;
-  font: 700 var(--step-1) / 1.2 var(--display);
-}
-
-.vibes-note {
-  clear: both;
-  margin: 0.15rem 0 0.6rem;
-  max-width: 34rem;
-  font-size: var(--step--1);
-  color: var(--ink-soft);
-}
-
-.vibe {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 8.5rem) minmax(7rem, 1fr) minmax(0, 8.5rem);
-  align-items: center;
-  column-gap: 0.75rem;
-  padding-block: 0.25rem;
-}
-
-.vibe-name {
-  font-weight: 600;
-}
-
-.vibe-end {
-  font-size: var(--step--1);
-  color: var(--ink-soft);
-}
-
-.vibe-end.low {
-  text-align: right;
-}
-
-/* The side a slider has been moved to. */
-.vibe-end.on {
-  color: var(--accent-deep);
-  font-weight: 600;
-}
-
-/* A slider that goes both ways from the middle: a plain track with a notch at "no change",
-   instead of the browser's fill from the left, which would make the middle look half-way up. */
-.vibe input[type="range"] {
-  --track: linear-gradient(var(--ink-soft), var(--ink-soft)) center / 2px 100% no-repeat, var(--rule);
-  width: 100%;
-  height: 1.5rem;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.vibe input[type="range"]::-webkit-slider-runnable-track {
-  height: 0.5rem;
-  border-radius: 1px;
-  background: var(--track);
-}
-
-.vibe input[type="range"]::-moz-range-track {
-  height: 0.5rem;
-  border-radius: 1px;
-  background: var(--track);
-}
-
-.vibe input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin-top: -0.3rem; /* centre it on the 0.5rem track */
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.vibe input[type="range"]::-moz-range-thumb {
-  width: 1.1rem;
-  height: 1.1rem;
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.vibe input[type="range"].moved::-webkit-slider-thumb {
-  background: var(--accent);
-}
-
-.vibe input[type="range"].moved::-moz-range-thumb {
-  background: var(--accent);
-}
-
-.more-vibes summary {
-  width: max-content;
-  margin-top: 0.35rem;
-  font-size: var(--step--1);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.more-vibes[open] summary {
-  margin-bottom: 0.25rem;
-}
-
-.vibes-reset {
-  margin-top: 0.6rem;
-  font-size: var(--step--1);
-}
-
-.tracks {
+/* A song in a list. No lines between them: the covers already make the rows. */
+.tracks,
+.rate-list {
   list-style: none;
   margin: 0;
   padding: 0;
   counter-reset: rank;
-  border-top: 1px solid var(--rule);
+}
+
+.track,
+.rate-row {
+  display: grid;
+  column-gap: 1.1rem;
+  align-items: center;
+  margin-inline: -0.75rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 8px;
 }
 
 .track {
   counter-increment: rank;
-  display: grid;
-  grid-template-columns: 1.75rem 2.75rem minmax(0, 1fr) auto;
-  grid-template-areas:
-    "rank play name  more"
-    "rank play about more"
-    "rank play why   more";
-  column-gap: 0.9rem;
-  align-items: center;
-  padding: 0.85rem 0.5rem 0.85rem 0;
-  border-bottom: 1px solid var(--rule);
-  border-left: 3px solid transparent;
+  grid-template-columns: 1.1rem auto [song] minmax(0, 1fr) auto;
+  grid-template-areas: "rank play song side";
+}
+
+.track:hover,
+.track.playing,
+.rate-row:hover,
+.rate-row.playing {
+  --ground: #f7f5fa;
+  background: var(--ground);
+}
+
+.track.placeholder {
+  background: none;
 }
 
 .track::before {
   content: counter(rank);
   grid-area: rank;
-  justify-self: end;
-  font: 700 var(--step-1) / 1 var(--display);
+  font: 700 1.125rem / 1 var(--display);
   color: var(--ink-soft);
 }
 
-.track.playing {
-  border-left-color: var(--accent);
+.track.placeholder::before {
+  content: "";
 }
 
-.track.playing::before {
-  color: var(--accent);
+.song {
+  grid-area: song;
+  min-width: 0;
 }
 
+/* Playing a song: its cover, with a round sign on the corner. */
 .play {
+  --badge: 2.75rem;
   grid-area: play;
-  width: 2.75rem;
-  height: 2.75rem;
+  position: relative;
+  width: max-content;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  border: 2px solid var(--ink);
-  background: transparent;
-  color: var(--ink);
-  display: grid;
-  place-items: center;
+  background: none;
   cursor: pointer;
 }
 
-.play:hover,
-.track.playing .play {
-  background: var(--ink);
-  color: var(--paper);
+.cover {
+  --size: 4rem;
+  --badge: 1.75rem;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 4px;
+  /* Two circles that overlap, for a song without a cover. */
+  background: var(--rule) center / 60% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3a8c0'%3E%3Ccircle cx='8.5' cy='12' r='6'/%3E%3Ccircle cx='15.5' cy='12' r='6'/%3E%3C/svg%3E");
 }
 
-.play svg {
-  width: 1rem;
-  height: 1rem;
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.cover img.loaded {
+  opacity: 1;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  transition: background-color 120ms ease;
+}
+
+.cover .badge {
+  position: absolute;
+  right: calc(var(--badge) * -0.2);
+  bottom: calc(var(--badge) * -0.2);
+  box-shadow: 0 0 0 3px var(--ground);
+}
+
+.play:hover .badge {
+  background: var(--accent);
+}
+
+/* How much of the song has played: the light outline round the sign fills up, only on the song
+   that's playing or paused. The sign itself stays dark then, so the filling shows against it.
+   --p moves about four times a second, so the ring glides between its steps. */
+:is(.playing, .paused) .play .badge {
+  background: var(--ink);
+}
+
+@property --p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+:is(.playing, .paused) > .play,
+:is(.playing, .paused) > .lead-play > .play {
+  transition: --p 250ms linear;
+}
+
+:is(.playing, .paused) .badge::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--badge) + 6px);
+  height: calc(var(--badge) + 6px);
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), var(--ground) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+}
+
+.badge svg {
+  width: 42%;
+  height: 42%;
   fill: currentColor;
 }
 
 .name {
-  grid-area: name;
   min-width: 0;
-  font-weight: 600;
   line-height: 1.3;
 }
 
-.name .artist {
-  font-weight: 400;
-  color: var(--ink-soft);
+.name span {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
-.about {
-  grid-area: about;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.2rem 0.9rem;
-  font-size: var(--step--1);
-  color: var(--ink-soft);
-}
-
-.genre {
-  color: var(--ink);
-}
-
-/* Where a song comes from: the archive (plays here) or well known (plays elsewhere). */
-.source {
+.title {
   font-weight: 600;
-  color: var(--ink);
 }
 
-.about a {
-  color: var(--ink);
+.artist {
+  color: var(--ink-soft);
 }
 
-/* Why the song matches: the sounds it shares with yours. */
+/* Why the song is here: whose listeners play it... */
 .why {
-  grid-area: why;
-  margin: 0.2rem 0 0;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.25rem 0 0;
   font-size: var(--step--1);
-  font-style: italic;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.why svg {
+  flex: none;
+  width: 1.05rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+/* ...and the genres it shares with yours, or else its own, as a quiet tag below. */
+.genres {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  background: rgb(36 22 47 / 0.07);
+  font-size: 0.8125rem;
+  line-height: 1.45;
   color: var(--ink);
 }
 
-.why:empty {
+.why:empty,
+.genres:empty {
   display: none;
 }
 
-/* How close the song is, as a short bar: the longer, the closer. */
-.match {
-  display: inline-block;
-  width: 4.5rem;
-  height: 0.35rem;
-  background: var(--rule);
-  border-radius: 1px;
-  position: relative;
+/* At the end of a row: where the full song plays, and what to do with it. */
+.side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
 }
 
-.match i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--m) * 100%);
-  background: var(--accent);
-  border-radius: 1px;
+.sites {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.site {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 4px;
+  color: var(--ink-soft);
+}
+
+.site:hover {
+  color: var(--accent-deep);
+}
+
+.site svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.site .solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.lead-sites .site:first-child {
+  margin-left: -0.4rem; /* the signs, not their larger click areas, line up with the heading */
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.actions .more {
+  margin-left: 0.5rem;
 }
 
 .more {
-  grid-area: more;
-  font-size: var(--step--1);
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: 600 var(--step--1) / 1.3 var(--text);
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.more:hover {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+/* Under the list: the next ten suggestions. */
+.show-more {
+  display: block;
+  margin: 1.25rem auto 0;
+  padding: 0.55rem 1.4rem;
+  font-size: var(--step-0);
+}
+
+.show-more[hidden] {
+  display: none;
+}
+
+/* Whether it fits: two quiet thumbs, coloured and filled in once chosen. */
+.tracks .verdict {
+  gap: 0.1rem;
+  margin-right: -0.4rem; /* the thumbs, not their larger click areas, line up with the button above */
+  border: 0;
+  overflow: visible;
+}
+
+.verdict .thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-soft);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.thumb svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+.verdict .thumb[data-rating="2"] {
+  --chosen: var(--yes);
+}
+
+.verdict .thumb[data-rating="0"] {
+  --chosen: var(--no);
+}
+
+.tracks .verdict .thumb:is(:hover, [aria-pressed="true"]) {
+  background: none;
+  color: var(--chosen);
+}
+
+.tracks .verdict .thumb:hover {
+  background: color-mix(in srgb, var(--chosen) 10%, transparent);
+}
+
+.thumb[aria-pressed="true"] svg {
+  fill: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.tracks:not(.rateable) .verdict {
+  visibility: hidden;
+}
+
+/* Rating page (rate.html) ------------------------------------------------- */
+
+.find-row > #q {
+  flex: 1;
+  min-width: 0;
+}
+
+.round-ask {
+  margin: 0 0 1.25rem;
+  max-width: 36rem;
+  color: var(--ink-soft);
+}
+
+/* Your ratings: how many, in all and for each kind of music in the pool. */
+.mine {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.mine-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.mine h2 {
+  margin: 0;
+  font: 700 var(--step-2) / 1.1 var(--display);
+}
+
+.mine-count {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* Everything rated on this page, listed or not: two tallies under the heading. */
+.mine-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5rem;
+  margin: 0.9rem 0 0;
+}
+
+.mine-totals[hidden] {
+  display: none;
+}
+
+.mine-totals div {
+  display: grid;
+  grid-template-areas: "number label" "number sub";
+  grid-template-columns: auto 1fr;
+  column-gap: 0.6rem;
+  align-items: end;
+}
+
+.mine-totals dt {
+  grid-area: label;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.mine-totals dd {
+  margin: 0;
+}
+
+.mine-totals dd:not(.total-sub) {
+  grid-area: number;
+  font: 800 2.6rem / 0.85 var(--display);
+  color: var(--accent);
+}
+
+.mine-totals .total-sub {
+  grid-area: sub;
+  align-self: start;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.mine details {
+  margin-top: 0.9rem;
+}
+
+.mine summary {
+  width: max-content;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mine summary::marker {
+  color: var(--accent);
+}
+
+.families-note {
+  max-width: 36rem;
+  margin: 0.6rem 0 0.4rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+/* One row per family, least rated first: name, a thin bar of the share rated, and the count. */
+.family-list {
+  display: grid;
+  grid-template-columns: max-content minmax(4rem, 14rem) max-content;
+  gap: 0.35rem 0.9rem;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-list li {
+  display: contents;
+}
+
+.family-bar {
+  height: 0.4rem;
+  border-radius: 0.2rem;
+  background: linear-gradient(to right, var(--accent) var(--done), var(--rule) var(--done));
+}
+
+.family-figure {
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+/* No numbers: the songs are shuffled, so their order means nothing. */
+.rate-row {
+  grid-template-columns: auto [song] minmax(0, 1fr) auto auto;
+  grid-template-areas: "play name site verdict";
+}
+
+.rate-row .name {
+  grid-area: name;
+}
+
+.rate-row .site {
+  grid-area: site;
+}
+
+.verdict {
+  grid-area: verdict;
+  display: flex;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.verdict button {
+  padding: 0.35rem 0.7rem;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 500 var(--step--1) / 1.2 var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.verdict button + button {
+  border-left: 1px solid var(--ink-soft);
+}
+
+.verdict button:hover {
+  background: var(--paper);
+}
+
+.verdict button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.verdict button[data-rating="2"][aria-pressed="true"] {
+  background: var(--accent);
+}
+
+.verdict button:focus-visible {
+  outline-offset: -3px;
+}
+
+.round-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.progress {
+  margin: 0;
+  font-weight: 500;
+}
+
+.again {
+  padding: 0.8rem 1.5rem;
+}
+
+/* Before the round is done, the next round is still there, just not pushed. */
+.again.quiet {
+  background: none;
+  color: var(--ink);
+  font-size: var(--step-0);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  padding-inline: 0;
+}
+
+.again.quiet:hover {
+  color: var(--accent-deep);
 }
 
 /* Footer ----------------------------------------------------------------- */
@@ -591,6 +1018,10 @@ footer p {
   max-width: 36rem;
 }
 
+footer p + p {
+  margin-top: 0.75rem;
+}
+
 /* Small screens ---------------------------------------------------------- */
 
 @media (max-width: 34rem) {
@@ -602,51 +1033,62 @@ footer p {
     padding: 0.8rem 1.5rem;
   }
 
+  .lead {
+    column-gap: 1.25rem;
+    align-items: start;
+  }
+
+  .lead .cover {
+    --size: 6.5rem;
+    --badge: 2.5rem;
+  }
+
   .track {
-    grid-template-columns: 1.25rem 2.75rem minmax(0, 1fr);
+    grid-template-columns: auto [song] minmax(0, 1fr);
     grid-template-areas:
-      "rank play name"
-      "rank play about"
-      "rank play why"
-      ".    .    more";
-    row-gap: 0.15rem;
+      "play song"
+      ".    side";
   }
 
-  .more {
-    justify-self: start;
-    margin-top: 0.35rem;
+  .track::before {
+    content: none;
   }
 
-  .vibe {
-    grid-template-columns: 1fr 1fr;
+  .track > .play {
+    align-self: start;
+  }
+
+  .side {
+    align-items: flex-start;
+    margin-top: 0.2rem;
+  }
+
+  .side .site:first-child {
+    margin-left: -0.4rem;
+  }
+
+  .side .verdict {
+    align-self: flex-end;
+    margin-top: 0;
+  }
+
+  .rate-row {
+    grid-template-columns: auto [song] minmax(0, 1fr) auto;
     grid-template-areas:
-      "name  name"
-      "range range"
-      "low   high";
-    padding-block: 0.4rem;
+      "play name    site"
+      "play verdict verdict";
+    row-gap: 0.4rem;
   }
 
-  .vibe-name {
-    grid-area: name;
-  }
-
-  .vibe input[type="range"] {
-    grid-area: range;
-  }
-
-  .vibe-end.low {
-    grid-area: low;
-    text-align: left;
-  }
-
-  .vibe-end.high {
-    grid-area: high;
-    text-align: right;
+  .rate-row .verdict button {
+    flex: 1;
+    padding-inline: 0.4rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }

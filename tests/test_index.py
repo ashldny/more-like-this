@@ -75,3 +75,30 @@ def test_save_and_load_give_the_same_results(catalog, tmp_path, kind):
     for a, b in zip(index.search(E[:5]), loaded.search(E[:5])):
         assert np.array_equal(a, b)
     assert np.array_equal(index.similar_to(1003)[1], loaded.similar_to(1003)[1])
+
+
+def test_a_projection_is_applied_to_queries_and_saved_with_the_index(catalog, tmp_path):
+    ids, E = catalog
+    W = np.random.default_rng(4).normal(size=(8, 16)).astype(np.float32)  # may change the size too
+    index = SongIndex(ids, E, projection=W)
+    expected = index.standardize(E[:3]) @ W.T
+    expected /= np.linalg.norm(expected, axis=1, keepdims=True)
+    assert np.allclose(index.prepare(E[:3]), expected, atol=1e-5)
+    assert index.search(E[:3], k=1)[1][:, 0].tolist() == ids[:3].tolist()
+    assert index.similarity_scale > 0 and index.similarity_scale != 1.0
+    scores, _ = index.search(E[:3], k=5)
+    raw, _ = index.index.search(index.prepare(E[:3]), 5)
+    assert np.allclose(scores[:, 0], 1, atol=1e-4)  # a song still matches itself fully
+    assert np.allclose(1 - scores, (1 - raw) / index.similarity_scale, atol=1e-5)  # gaps stretched back
+
+    index.save(tmp_path / "songs")
+    loaded = SongIndex.load(tmp_path / "songs")
+    assert np.allclose(loaded.projection, W) and loaded.similarity_scale == pytest.approx(index.similarity_scale)
+    assert (loaded.search(E[:5])[1] == index.search(E[:5])[1]).all()
+
+
+def test_without_a_projection_prepare_is_standardize(catalog):
+    ids, E = catalog
+    index = SongIndex(ids, E)
+    assert index.projection is None and index.similarity_scale == 1.0
+    assert np.array_equal(index.prepare(E[:3]), index.standardize(E[:3]))

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rate the suggestions · More Like This</title>
+  <meta name="description" content="Pick a song you know and say which suggested songs fit with it, to help More Like This get better.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>Rate the songs</h1>
+      <p class="lede">Pick a song you know well. You'll get songs the app might suggest for it: say whether each
+        one fits. Your answers show which suggestions work, so they can be made better.</p>
+    </header>
+
+    <section class="query" aria-label="Your song">
+      <form id="find" class="find" role="search">
+        <label for="q" class="find-label">Song and artist, or a Spotify, YouTube or Apple Music link</label>
+        <div class="find-row">
+          <div class="combo">
+            <input id="q" name="q" type="search" maxlength="500" required autocomplete="off" spellcheck="false"
+                   placeholder="Jolene Dolly Parton" aria-describedby="status"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+            <ul id="suggestions" class="suggestions" role="listbox" aria-label="Songs" hidden></ul>
+          </div>
+          <button id="go" class="go" type="submit">Find it</button>
+        </div>
+      </form>
+      <p class="or">Not sure what to pick? <button id="surprise" class="text-button" type="button">Pick one for me</button>:
+        a well-known song, from the kind of music you've rated least. Or
+        <button id="redo" class="text-button" type="button">rate one again</button> that you rated a few days ago.</p>
+
+      <div id="choices" class="choices" hidden>
+        <h2 class="choices-title">Which one do you mean?</h2>
+        <ul id="choice-list"></ul>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <section id="mine" class="mine" aria-labelledby="mine-title" hidden>
+      <div class="mine-head">
+        <h2 id="mine-title">Your ratings</h2>
+        <p id="mine-count" class="mine-count"></p>
+      </div>
+      <dl id="mine-totals" class="mine-totals">
+        <div>
+          <dt>songs rated</dt>
+          <dd id="total-songs"></dd>
+          <dd id="total-ratings" class="total-sub"></dd>
+        </div>
+        <div title="Songs you rated a second time with “rate one again”. About 50 give a steady measure of how consistent your answers are.">
+          <dt>rated again</dt>
+          <dd id="total-again"></dd>
+          <dd id="total-again-ratings" class="total-sub"></dd>
+        </div>
+      </dl>
+      <details id="families">
+        <summary>By kind of music</summary>
+        <p class="families-note">“Pick one for me” picks from the top of this list: the kinds you've rated least
+          of. Songs you typed in yourself count too when they're among these.</p>
+        <ul id="family-list" class="family-list"></ul>
+      </details>
+    </section>
+
+    <section id="round" class="results round" hidden>
+      <div id="lead" class="lead">
+        <div class="lead-play"></div>
+        <div class="lead-text">
+          <h2 id="round-title" tabindex="-1"></h2>
+          <div class="lead-links"><div class="lead-sites sites"></div></div>
+        </div>
+      </div>
+      <p id="again-note" class="round-ask" hidden>You rated these songs a few days ago. Rate them fresh, without
+        trying to remember: how often your answers match shows how steady the ratings are.</p>
+      <p id="earlier-note" class="round-ask" hidden><span id="earlier-text"></span>
+        <button id="fresh" class="text-button" type="button">Get new suggestions instead</button></p>
+      <p class="round-ask">Would you be happy to hear each song right after it? Play a preview if you don't know
+        one, or leave it unrated.</p>
+      <ul id="list" class="rate-list"></ul>
+      <div class="round-end">
+        <p id="progress" class="progress" role="status"></p>
+        <button id="again" class="go again" type="button">Rate another song</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Ratings are saved with a random id this browser makes up, so one person's can be told apart, not who they
+      are: no name, account or address is kept. <a href="/">Back to More Like This</a></p>
+  </footer>
+
+  <audio id="player" preload="none"></audio>
+  <script type="module" src="/rate.js"></script>
+</body>
+</html>

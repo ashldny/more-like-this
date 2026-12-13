@@ -60,6 +60,12 @@ def precision_at_k(neighbours: np.ndarray, labels) -> np.ndarray:
     return (labels[neighbours] == labels[:, None]).mean(axis=1)
 
 
+def shared_precision(neighbours: np.ndarray, label_sets: list[set]) -> np.ndarray:
+    """For each query: the fraction of its neighbours sharing at least one of its labels
+    (for songs with several specific genres)."""
+    return np.array([np.mean([bool(label_sets[i] & label_sets[j]) for j in row]) for i, row in enumerate(neighbours)])
+
+
 def score(E: np.ndarray, songs: pd.DataFrame, k: int = 10) -> dict:
     """The headline numbers for one set of (prepared) embeddings."""
     plain = nearest_neighbours(E, k)

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ratings dashboard · More Like This</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-title">
+      <p class="eyebrow">More Like This · private</p>
+      <h1>Ratings dashboard</h1>
+      <p id="updated" class="updated" aria-live="polite"></p>
+    </div>
+    <div class="controls" role="group" aria-label="Dashboard controls">
+      <label class="control">
+        <span>Whose ratings</span>
+        <select id="rater"><option value="">Everyone</option></select>
+      </label>
+      <button id="refresh" class="button" type="button">Refresh</button>
+      <button id="download" class="button button-quiet" type="button">Download CSV</button>
+    </div>
+  </header>
+
+  <nav class="nav" id="nav" aria-label="Sections" hidden>
+    <ul>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#quality">Quality</a></li>
+      <li><a href="#activity">Activity</a></li>
+      <li><a href="#genres">Genres</a></li>
+      <li><a href="#lists-card">Lists</a></li>
+      <li><a href="#rate-next">Rate next</a></li>
+      <li><a href="#pool-card">Pool &amp; health</a></li>
+      <li><a href="#songs">Every song</a></li>
+    </ul>
+  </nav>
+
+  <form id="key-form" class="key-form" hidden>
+    <label for="key">This dashboard needs the admin key (MLT_ADMIN_TOKEN).</label>
+    <div class="key-row">
+      <input id="key" type="password" autocomplete="current-password" required>
+      <button class="button" type="submit">Open</button>
+    </div>
+    <p id="key-error" class="error" role="alert"></p>
+  </form>
+
+  <p id="problem" class="error page-error" role="alert" hidden></p>
+
+  <main id="dash" hidden>
+    <section class="hero" id="overview" aria-label="Totals">
+      <div class="hero-figure">
+        <p class="hero-value" id="t-ratings"></p>
+        <p class="hero-label">ratings so far</p>
+        <div class="split" id="answer-split"></div>
+        <ul class="legend" id="answer-legend"></ul>
+      </div>
+      <dl class="tiles" id="tiles"></dl>
+    </section>
+
+    <section class="card" id="quality" aria-labelledby="quality-title">
+      <h2 id="quality-title">Is the app getting better?</h2>
+      <p class="sub">From rating-page rounds with at least 5 of their top 10 rated. <strong>Top-10 fit</strong> is the share
+        of the page's 10 suggestions you answered “fits”. <strong>Order score</strong> (NDCG@10) is 1 when the songs you
+        liked most were at the top, and lower the further down they were.</p>
+      <dl class="tiles tiles-small" id="quality-tiles"></dl>
+      <h3 id="quality-chart-title">Top-10 fit, round by round</h3>
+      <ul class="legend" id="quality-legend"></ul>
+      <div class="chart" id="quality-chart" role="img" aria-labelledby="quality-chart-title"></div>
+      <h3>By settings version</h3>
+      <p class="sub">Every round saves the suggestion settings it was made with (names.py). A new version starts when
+        they change, so you can see whether a change helped. Changes to the code itself aren't tracked here.</p>
+      <div id="versions"></div>
+    </section>
+
+    <section class="grid">
+      <article class="card wide" id="activity">
+        <h2 id="daily-title">Ratings per day</h2>
+        <p class="sub">Each column is one day, split by answer. Hover a day for its numbers.</p>
+        <div class="chart" id="daily" role="img" aria-labelledby="daily-title"></div>
+        <details class="as-table"><summary>Show as a table</summary><div id="daily-table"></div></details>
+      </article>
+
+      <article class="card">
+        <h2 id="cumulative-title">Running total</h2>
+        <p class="sub" id="cumulative-sub"></p>
+        <div class="chart" id="cumulative" role="img" aria-labelledby="cumulative-title"></div>
+      </article>
+
+      <article class="card">
+        <h2 id="when-title">When the rating happens</h2>
+        <p class="sub">Ratings by hour of the day and by weekday, in your time zone.</p>
+        <div class="chart small" id="hours" role="img" aria-label="Ratings by hour of the day"></div>
+        <div class="chart small" id="weekdays" role="img" aria-label="Ratings by weekday"></div>
+      </article>
+
+      <article class="card" id="genres">
+        <div class="card-head">
+          <h2 id="families-title">Genre spread</h2>
+          <div class="toggle" role="group" aria-label="Count" id="families-toggle">
+            <button type="button" data-value="songs" aria-pressed="true">Songs looked up</button>
+            <button type="button" data-value="suggestions" aria-pressed="false">Suggestions rated</button>
+          </div>
+        </div>
+        <p class="sub" id="families-sub"></p>
+        <div class="chart" id="families" role="img" aria-labelledby="families-title"></div>
+        <details class="as-table"><summary>Show as a table</summary><div id="families-table"></div></details>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2 id="tags-title">Top genre tags</h2>
+          <div class="toggle" role="group" aria-label="Count" id="tags-toggle">
+            <button type="button" data-value="songs" aria-pressed="false">Songs looked up</button>
+            <button type="button" data-value="suggestions" aria-pressed="true">Suggestions rated</button>
+          </div>
+        </div>
+        <p class="sub">MusicBrainz genre tags, counted once per song. A song has several, so they add up to more than the songs.</p>
+        <div class="chart" id="tags" role="img" aria-labelledby="tags-title"></div>
+      </article>
+
+      <article class="card">
+        <h2 id="fam-fit-title">How well each genre's suggestions fit</h2>
+        <p class="sub">Answers given to suggestions in each family, best first. Families with fewer than 10 ratings are
+          left out; hover one for its margin of error.</p>
+        <ul class="legend answers-legend"></ul>
+        <div class="chart" id="family-fit" role="img" aria-labelledby="fam-fit-title"></div>
+      </article>
+
+      <article class="card" id="lists-card">
+        <h2 id="lists-title">Which list found it</h2>
+        <p class="sub">Answers by the list that suggested the song. A song found by two lists counts for both.</p>
+        <ul class="legend answers-legend"></ul>
+        <div class="chart" id="lists" role="img" aria-labelledby="lists-title"></div>
+        <h3 id="places-title">By place on the page</h3>
+        <div class="chart" id="places" role="img" aria-labelledby="places-title"></div>
+      </article>
+
+      <article class="card wide" id="rate-next">
+        <h2 id="next-title">What to rate next</h2>
+        <p class="sub">A genre family's numbers start to mean something once about 10 songs in it have been looked up
+          (its fit share is then good to about ±8 points). Thinnest families first. Each link opens the rating page on
+          that song, one of the best-known in the family that you haven't rated.</p>
+        <div id="next"></div>
+      </article>
+
+      <article class="card" id="pool-card">
+        <h2>Rating pool</h2>
+        <p class="sub" id="pool-sub"></p>
+        <div id="training"></div>
+        <div id="pool"></div>
+      </article>
+
+      <article class="card">
+        <h2>Searches and data health</h2>
+        <dl class="facts" id="searches"></dl>
+        <dl class="facts" id="health"></dl>
+        <div class="health-actions">
+          <button id="fetch-genres" class="button button-quiet" type="button" hidden></button>
+          <p id="fetch-status" class="sub" role="status"></p>
+        </div>
+      </article>
+    </section>
+
+    <section class="card tables" id="songs" aria-labelledby="tables-title">
+      <div class="card-head">
+        <h2 id="tables-title">Every song</h2>
+        <div class="toggle" role="tablist" aria-label="Table" id="table-toggle">
+          <button type="button" role="tab" data-value="songs" aria-selected="true">Songs looked up</button>
+          <button type="button" role="tab" data-value="suggestions" aria-selected="false">Suggestions rated</button>
+        </div>
+      </div>
+      <p class="sub">Click a song to see it in full.</p>
+      <div class="table-tools">
+        <label class="control"><span>Find</span><input id="filter" type="search" placeholder="Song, artist or genre"></label>
+        <label class="control"><span>Family</span><select id="family-filter"><option value="">All families</option></select></label>
+        <p id="table-count" class="sub"></p>
+      </div>
+      <div class="table-wrap" id="table"></div>
+    </section>
+  </main>
+
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <div class="detail-head">
+      <button id="detail-back" class="button button-quiet button-small" type="button" hidden>← Back</button>
+      <div class="detail-name">
+        <h2 id="detail-title"></h2>
+        <p id="detail-sub" class="sub"></p>
+      </div>
+      <button id="detail-close" class="button button-quiet button-small" type="button" aria-label="Close">Close</button>
+    </div>
+    <div id="detail-body" class="detail-body"></div>
+  </dialog>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

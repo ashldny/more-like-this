@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Song map · More Like This</title>
+  <meta name="description" content="Famous songs as points of light, linked to the songs their listeners also play.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/map.css">
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body class="map-page">
+  <canvas id="sky" role="img" aria-label="A 3D map of famous songs. To pick a song without a mouse, use the search box."></canvas>
+  <div id="labels" class="labels"></div>
+
+  <header class="map-head">
+    <a class="home" href="/">More Like This</a>
+    <h1>Song map</h1>
+    <p id="intro" class="map-intro" role="status">Loading the songs…</p>
+  </header>
+
+  <form id="seek" class="seek" role="search">
+    <label for="who" class="visually-hidden">Find a song or artist on the map</label>
+    <input id="who" type="search" placeholder="Find a song or artist" autocomplete="off" spellcheck="false"
+           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits">
+    <ul id="hits" class="hits" role="listbox" aria-label="Songs" hidden></ul>
+  </form>
+
+  <section id="panel" class="panel" aria-label="The picked song" hidden></section>
+  <div id="legend" class="legend" role="group" aria-label="Show one genre"></div>
+  <div id="tip" class="tip" hidden></div>
+
+  <audio id="player" preload="none"></audio>
+  <script type="module" src="/map.js"></script>
+</body>
+</html>

@@ -20,3 +20,6 @@ Thumbs.db
 
 # Secrets
 .env
+
+# Search-by-name evaluation: cached lookups (re-made by scripts/evaluate_names.py)
+eval/cache/

@@ -72,3 +72,51 @@ Borrowed from [ilovethattrack.app](https://ilovethattrack.app), checked 2026-12-
   title, so the page then offers the iTunes suggestions for it.
 - **Last.fm similar tracks** (`track.getSimilar`): free API key, non-commercial use only
   ([terms](https://www.last.fm/api/tos)). The key lives in `MLT_LASTFM_KEY`, outside git.
+
+## Update (2026-12-03): ListenBrainz similar songs instead of Last.fm
+
+New Last.fm API keys reportedly need a paid Pro account since 1 December 2026 (a
+[report](https://www.smarthomeassistent.de/last-fm-api-pro-abo-pflicht/); Last.fm's own
+[API page](https://www.last.fm/api) didn't say so when checked). The free replacement is ListenBrainz's
+**similar recordings** (`labs.api.listenbrainz.org/similar-recordings/json`, no key, CC0 data): songs played in the
+same listening sessions as a song. Listening data piles up on one of a song's many MusicBrainz recordings, so the
+app asks about the version most people play (from the artist's top recordings), then the one MusicBrainz found.
+Last.fm stays as an optional extra source for anyone with a key.
+
+## Update (2026-12-03): name search shows well-known songs only
+
+Archive songs no longer appear when searching by name. People listen on Spotify, YouTube and Apple Music,
+and the archive picks for a named song could only be matched by genre (we have no audio of the named song),
+which made them the weakest list in the evaluation. Archive songs remain the results of upload search, where
+the sound model compares the uploaded audio with every archive song.
+
+## Update (2026-12-04): one more ListenBrainz endpoint
+
+Correcting for popularity bias needs each suggestion's artist, and the similar-songs list often leaves it out. The
+app now also asks ListenBrainz's **recording metadata** (`POST /1/metadata/recording/`, with the token) for the
+artists of up to 100 songs in one request, then their listener counts (`POST /1/popularity/artist`). Both answer
+with ListenBrainz's own CC0 data; no other service was added.
+
+## Update (2026-12-13): no more uploads, no more archive
+
+The website is now only about famous songs: name one, get others its listeners also play. Upload search was
+removed with the archive it searched: it compared the uploaded audio with the Free Music Archive's, and there is
+no famous song's audio to compare with instead (see the table at the top). The site no longer loads the sound
+model, needs no GPU and no 22 GB of music, so it can run on a small server. The notebooks and scripts about sound
+stay, as the record of what was learned.
+
+## Update (2026-12-13): faster, and fewer requests
+
+Nearly all the time went on waiting: opening a new secure connection for every request (up to 4 seconds each when the
+server is busy), MusicBrainz's "busy" answers, and asking again for things already known. Now:
+
+- each service gets one shared connection (HTTP/2), opened while MusicBrainz is still finding the song;
+- answers are saved in `data/lookups.sqlite3` ([`saved.py`](../src/more_like_this/saved.py)) and used for 14 days, or
+  longer when the service can't be reached. Deleting the file is safe. Evaluations don't use it;
+- "busy" answers are waited out for as long as they ask (`Retry-After`), and ListenBrainz gets a rest before its limit
+  (30 requests in 10 seconds) is reached. When it sends a web page instead of data (a check against scrapers), the app
+  asks once more, then leaves that kind of request alone for a minute and uses the other lists;
+- on the rating page, the next "Pick one for me" song is looked up while this one is being rated, and how a round's songs
+  sound is added after the round is shown.
+
+A search that found nothing because a service couldn't be asked now says so, instead of "not enough people play this".

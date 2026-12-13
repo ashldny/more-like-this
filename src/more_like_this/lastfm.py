@@ -3,9 +3,11 @@
 Unlike ListenBrainz's similar *artists*, this is per song ("people who play Jolene also
 play Ring of Fire"), built from millions of listeners' scrobbles.
 
-Needs a free API key (https://www.last.fm/api/account/create) in MLT_LASTFM_KEY, an
-environment variable that never goes in the code or in git. Without one, this source
-is skipped. Last.fm data may only be used non-commercially (https://www.last.fm/api/tos).
+Optional. Needs an API key in MLT_LASTFM_KEY, an environment variable that never goes in
+the code or in git; new keys reportedly need a paid Last.fm Pro account since December
+2026. Without one, this source is skipped: ListenBrainz's similar songs (names.songs) give
+the same kind of suggestion for free. Last.fm data may only be used non-commercially
+(https://www.last.fm/api/tos).
 """
 
 import os

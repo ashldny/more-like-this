@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>More Like This</title>
-  <meta name="description" content="Name a song or upload one, and find songs like it: well-known ones and lesser-known ones from the Free Music Archive.">
+  <meta name="description" content="Name a song you love and find well-known songs its listeners also play.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
@@ -14,8 +14,8 @@
   <main>
     <header class="intro">
       <h1>More Like This</h1>
-      <p class="lede">Name a song you love, or paste its link. You get well-known songs its listeners also
-        play, mixed with lesser-known ones from the Free Music Archive.</p>
+      <p class="lede">Name a song you love, or paste its link, and get well-known songs its listeners also
+        play.</p>
     </header>
 
     <section class="query" aria-label="Your song">
@@ -37,40 +37,37 @@
         <ul id="choice-list"></ul>
       </div>
 
-      <p class="or">Got the file? <button id="upload" class="text-button" type="button">Upload a song</button>
-        to compare it by sound with every song in the archive.</p>
-      <input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" class="visually-hidden" tabindex="-1">
-
-      <figure id="scope" class="scope" hidden>
-        <canvas id="spectrogram" aria-hidden="true"></canvas>
-      </figure>
       <p id="status" class="status" role="status"></p>
     </section>
 
     <section id="results" class="results" hidden>
       <button id="back" class="text-button back" type="button" hidden>Back to the first results</button>
-      <h2 id="results-title" tabindex="-1"></h2>
-      <fieldset id="vibes" class="vibes" hidden>
-        <legend>Change the feel</legend>
-        <p class="vibes-note">Re-orders the Free Music Archive songs, choosing from the 200 that sound closest.
-          Well-known songs stay where they are.</p>
-        <div id="vibe-sliders"></div>
-        <details id="more-vibes" class="more-vibes" hidden>
-          <summary>More sliders</summary>
-          <div id="more-vibe-sliders"></div>
-        </details>
-        <button id="vibes-reset" class="text-button vibes-reset" type="button" hidden>Reset the sliders</button>
-      </fieldset>
+      <div id="lead" class="lead">
+        <div class="lead-play"></div>
+        <div class="lead-text">
+          <h2 id="results-title" tabindex="-1"></h2>
+          <p id="results-about" class="results-about" hidden></p>
+          <div class="lead-links">
+            <div class="lead-sites sites"></div>
+            <p id="results-elsewhere" class="results-elsewhere" hidden></p>
+          </div>
+        </div>
+      </div>
+      <p id="results-note" class="results-note" role="status" hidden></p>
       <ol id="list" class="tracks"></ol>
+      <button id="show-more" class="more show-more" type="button" hidden>Show 10 more</button>
     </section>
   </main>
 
   <footer>
     <p>Song details and genres come from <a href="https://musicbrainz.org">MusicBrainz</a>, and what listeners
-      play from <a href="https://www.last.fm">Last.fm</a> and <a href="https://listenbrainz.org">ListenBrainz</a>.
-      Suggestions and 30-second previews of well-known songs come from Apple Music, asked directly by your
-      browser. The full songs come from the <a href="https://freemusicarchive.org">Free Music Archive</a>, each
-      shared by its artist under the Creative Commons licence shown next to it.</p>
+      play from <a href="https://listenbrainz.org">ListenBrainz</a>. Album covers come from the
+      <a href="https://coverartarchive.org">Cover Art Archive</a>.
+      Suggestions and 30-second previews come from Apple Music, asked directly by your
+      browser. <a href="/map">See how famous songs connect on the song map</a>.</p>
+    <p class="footer-rate">Help the suggestions get better: say which ones fit, or <a href="/rate">rate a shuffled
+      set</a>. Your answers, and which suggestions get played or opened, are saved under a random id this browser
+      makes up (no name, account or address), unless your browser asks sites not to track it.</p>
   </footer>
 
   <audio id="player" preload="none"></audio>

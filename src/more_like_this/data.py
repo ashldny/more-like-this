@@ -1,5 +1,6 @@
-"""Loading Free Music Archive (FMA) metadata and audio."""
+"""Loading Free Music Archive (FMA) metadata and audio, for the notebooks and scripts (the website doesn't use it)."""
 
+import ast
 import io
 import zipfile
 from functools import cache
@@ -9,8 +10,8 @@ import librosa
 import numpy as np
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = PROJECT_ROOT / "data"
+from .paths import DATA_DIR, PROJECT_ROOT
+
 METADATA_DIR = DATA_DIR / "fma_metadata"
 EMBEDDINGS_DIR = PROJECT_ROOT / "embeddings"
 RAW_DIR = DATA_DIR / "raw"
@@ -43,6 +44,14 @@ def load_tracks(subset: str = "small") -> pd.DataFrame:
     tracks.index.name = "track_id"
     tracks["path"] = [audio_path(tid, subset) for tid in tracks.index]
     return tracks
+
+
+def load_specific_genres(track_ids) -> list[set[int]]:
+    """Each track's specific genres as FMA genre ids (e.g. Shoegaze, Krautrock), not just its
+    main genre. FMA's genres.csv names them. Tracks without any get an empty set."""
+    raw = pd.read_csv(METADATA_DIR / "tracks.csv", index_col=0, header=[0, 1])
+    found = raw[("track", "genres")].reindex(track_ids)
+    return [set(ast.literal_eval(g)) if isinstance(g, str) else set() for g in found]
 
 
 def links_path(subset: str = "medium") -> Path:
@@ -109,8 +118,13 @@ def index_path(model: str, subset: str = "medium", kind: str = "flat") -> Path:
     return EMBEDDINGS_DIR / f"fma_{subset}_{model}_{kind}"
 
 
+def projection_path(model: str, subset: str = "medium") -> Path:
+    """The learned projection for upload search, saved by scripts/train_projection.py."""
+    return EMBEDDINGS_DIR / f"fma_{subset}_{model}_projection.npz"
+
+
 def vibes_path(model: str, subset: str = "medium") -> Path:
-    """Vibe slider directions saved by notebooks/05_vibe_sliders.ipynb."""
+    """Vibe directions saved by notebooks/05_vibe_sliders.ipynb (for scripts/learn_acousticbrainz_vibes.py)."""
     return EMBEDDINGS_DIR / f"fma_{subset}_{model}_vibes.npz"
 
 
